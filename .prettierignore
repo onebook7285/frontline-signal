@@ -1,0 +1,9 @@
+# 產物與相依
+node_modules/
+dist/
+coverage/
+package-lock.json
+
+# 文件與 issue 模板由維護者手動排版（中文表格對齊），不交給 Prettier
+*.md
+.github/ISSUE_TEMPLATE/
