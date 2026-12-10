@@ -222,12 +222,17 @@ CP1 刻意不做 3D、不做美術、不做研發。若在最陽春的呈現下�
 ### CP1-07｜試玩包與指標分析腳本
 
 - `npm run build` 產出可直接以靜態檔託管的試玩版；版本頁顯示 commit 與 `rulesVersion`。
+- 試玩版發布在 **GitHub Pages**（`https://onebook7285.github.io/frontline-signal/`）：
+  - `.github/workflows/pages.yml`：push 到 `main` 與手動觸發（`workflow_dispatch`）時建置並發布；deploy job 加 `if: github.ref == 'refs/heads/main'`，從其他分支手動觸發不會發布。只用 GitHub-hosted runner；用官方 `actions/configure-pages`、`actions/upload-pages-artifact`、`actions/deploy-pages`，deploy job 使用 `github-pages` environment；權限只給 `contents: read`、`pages: write`、`id-token: write`；同一時間只跑一份發布（`concurrency`）。
+  - 提供 `npm run build:pages`：以 Vite `base` 為 `/frontline-signal/` 建置，workflow 與本機驗證都用這個指令。一般 `npm run build` 與 `npm run dev` 不受影響；所有資源用相對於 `base` 的路徑。
+  - 不需要後端；遊戲本身不傳送、不儲存任何試玩事件或個人資料（GitHub Pages 作為託管服務仍會有一般的伺服器請求紀錄）。事件紀錄只在結算頁由玩家自行下載。
+  - repo 設定由 owner 操作，不在 PR 範圍，須在第一次發布前完成：Settings → Pages → Source 設為 GitHub Actions；Settings → Environments → `github-pages` 的部署分支只允許 `main`。若第一次發布在設定前已失敗，設定完成後從 `main` 手動重新觸發並確認成功。
 - 指標分析腳本（讀事件紀錄 JSON），規則：
   - **情報影響部署**：玩家方每次 `contactAppeared`（非自己放的）或 `scanResolved` 後 20 秒內，玩家首次 `commandAccepted`（kind＝`move`，payload 目標區為該區或其相鄰區）即配對一次；每個情報事件最多配對一次。這是訪談的交叉檢查，不是因果證明。
   - **欺敵有效**：AI 方的 `contactAppeared`（isDecoy＝true、decoyOwnerSide＝玩家）後 20 秒內，AI 的 `commandAccepted`（kind＝`move`，目標為該區或其相鄰區）即算一次（AI 的掃描不算）。沒使用假接觸的局不計入分母；分母為 0 記 `NOT MEASURED`。
   - **局長**：`matchEnded` 的 tick ÷ 600。
 - 試玩紀錄表：對應第 5 節 CP1-08 的訪談題與觀察欄位、第 6 節的指標。
-- **驗收**：分析腳本以 fixture 測試，fixture 同時包含應配對與不應配對（反例：跨兩區的移動、同一情報事件後的重複指令、AI 對真實接觸的調動）的情境；試玩版可在 iPad Safari 開啟並完成一局。
+- **驗收**：分析腳本以 fixture 測試，fixture 同時包含應配對與不應配對（反例：跨兩區的移動、同一情報事件後的重複指令、AI 對真實接觸的調動）的情境；試玩版可在 iPad Safari 開啟並完成一局。Pages 發布要在 merge 後才會執行，所以 PR 內以 `npm run build:pages` 建置、再用 `npx vite preview --base /frontline-signal/` 預覽，確認子路徑下資源都載入、可完成一局並下載事件紀錄 JSON，且分析腳本能讀這份 JSON。Pages 網址上的 iPad Safari 實測（完成一局、下載 JSON、交給分析腳本讀取）由維護者在 merge 後補記到本卡。
 
 ### CP1-08｜試玩執行與 CP1 gate
 

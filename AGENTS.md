@@ -37,7 +37,7 @@
 - 不得提交試玩者個資或原始試玩紀錄；只收去識別化的彙總結果。
 - 不得提交來源或授權不明的素材（見 README「素材與授權」）。
 - CI 只用 GitHub-hosted runner（`runs-on: ubuntu-latest` 等官方標籤）；**不得**使用 `self-hosted` runner，也不得新增會在 fork PR 上取得 secrets 的觸發（例如 `pull_request_target`）。
-- 部署、預覽環境與私有 CI 不在本 repo 管理範圍。
+- 唯一的部署是 GitHub Pages 試玩版（`.github/workflows/pages.yml`，CP1-07 起）；其他部署、預覽環境與私有 CI 不在本 repo 管理範圍。
 
 ## 工單
 
