@@ -53,5 +53,5 @@
 - 一張工單一個 branch、一個 PR；PR 描述寫 `Closes #N`，逐條對照工單驗收條件，附 `npm run verify` 結果。CP1-01 合併前 `verify` 還不存在，其他 PR 寫 `NOT RUN` 與原因，不能寫成通過。
 - 規則參數變動要同步更新 `docs/agent-plan.md`；方向或架構變動另開 ADR（由維護者決定）。
 - 不擴大工單範圍。
-- 每個 PR 至少要有一位維護者 review approve 才能 merge；merge 由 repo owner 進行，作者不 merge 自己的 PR。
-- review 意見逐條回覆：已修正（附 commit）或說明不修的理由；不要自行 resolve 別人開的討論。修正後重跑相關驗證、更新 PR 描述中的證據，再請求重新 review。最新 commit 的 CI 綠燈且有有效 approve，才算可以交給 owner merge。
+- 每個 PR 至少要有一位維護者 review approve 才能 merge；merge 由維護者以 squash merge 進行，作者不 merge 自己的 PR。
+- review 意見逐條回覆：已修正（附 commit）或說明不修的理由；不要自行 resolve 別人開的討論。修正後重跑相關驗證、更新 PR 描述中的證據，再請求重新 review。最新 commit 的 CI 綠燈且有有效 approve，才算可以 merge。
