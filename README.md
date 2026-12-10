@@ -48,7 +48,7 @@ AI 不能讀取 `WorldState` 中未曝光的敵軍——這是測試會檢查的
 | [docs/checkpoints/](docs/checkpoints/) | 各 checkpoint 的範圍、驗收與出關條件 |
 | [AGENTS.md](AGENTS.md) | coding agents 的工作規則與不可違反的不變式 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 如何參與、issue／PR 規則 |
-| [docs/content-policy.md](docs/content-policy.md) | 架空設定、符號、暴力尺度與素材紅線 |
+| [docs/content-policy.md](docs/content-policy.md) | 時代設定、國籍標誌白名單、暴力尺度與素材紅線 |
 
 ## 路線圖
 
@@ -63,4 +63,4 @@ AI 不能讀取 `WorldState` 中未曝光的敵軍——這是測試會檢查的
 
 - 程式碼與文件採 [MIT License](LICENSE)。
 - 本 repo 只收原創或授權明確、相容於公開散布的素材，並登錄於 [ASSETS.md](ASSETS.md)。**不收**從其他遊戲擷取的模型、貼圖、音效或介面。
-- 載具採真實二戰車型並依真實尺寸建模；陣營為架空，不使用真實國旗、軍徽、部隊標記或歷史敏感標誌（見 [內容政策](docs/content-policy.md)）。
+- 以二戰為背景，陣營是真實參戰國，載具採該國真實車型並依真實尺寸建模。國籍只用載具上的歷史識別標誌，不使用國旗、納粹符號或政黨標誌；地圖與人物虛構，不重現特定戰役（見 [內容政策](docs/content-policy.md)）。
