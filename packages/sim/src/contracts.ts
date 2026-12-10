@@ -319,13 +319,16 @@ export interface OwnUnitView<S extends Side> {
   readonly hpTenths: number;
   readonly maxHpTenths: number;
   readonly order: 'idle' | 'hold' | 'move' | 'retreat';
-  readonly movement: {
-    /** 這一段的下一個區。 */
-    readonly nextZone: ZoneId;
-    /** 最終目的地。 */
-    readonly destination: ZoneId;
-    readonly arrivesAtTick: number;
-  } | null;
+  /** 移動中才有；停止時為 null。 */
+  readonly movement: UnitMovementView | null;
+}
+
+export interface UnitMovementView {
+  /** 這一段的下一個區。 */
+  readonly nextZone: ZoneId;
+  /** 最終目的地。 */
+  readonly destination: ZoneId;
+  readonly arrivesAtTick: number;
 }
 
 export interface ConfirmedEnemyView<S extends Side> {
