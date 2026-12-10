@@ -8,8 +8,10 @@ on:
 permissions:
   contents: read
 
+# PR 依編號分組：同一 PR 的新 push 取消舊執行，不同 PR（含同名 fork branch）互不影響。
+# push 到 main 每次各用自己的 run_id，不互相取消，每個 main commit 都留得到 CI 結果。
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('push-{0}', github.run_id) }}
   cancel-in-progress: true
 
 jobs:
