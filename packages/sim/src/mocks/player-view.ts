@@ -106,6 +106,7 @@ export const mockPlayerView: PlayerView<'A'> = {
   ],
   lastKnown: [{ markerId: marker('a-m2'), zone: 'b-r', lastSeenTick: 2210 }],
   ownDecoys: [{ decoyId: decoy(1), zone: 'b-r', placedAtTick: 2300, expiresAtTick: 2700 }],
+  seenZones: ['a-hq', 'a-l', 'a-r', 'mid-l', 'mid-r', 'b-l', 'b-r'],
   supplyNodes: [
     { nodeId: 'node-mid-l', zone: 'mid-l', owner: 'A', capture: null },
     { nodeId: 'node-mid-r', zone: 'mid-r', owner: 'B', capture: null },
@@ -130,6 +131,7 @@ export const mockFinishedPlayerView: PlayerView<'A'> = {
   productionQueue: [],
   contacts: [],
   ownDecoys: [],
+  seenZones: ['a-hq', 'a-l', 'a-r', 'mid-l', 'mid-r', 'b-l', 'b-r', 'b-hq'],
   intel: {
     scan: { cooldownRemainingTicks: 0, active: [] },
     decoy: { cooldownRemainingTicks: 0, activeCount: 0, maxActive: 2 },

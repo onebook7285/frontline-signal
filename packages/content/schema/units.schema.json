@@ -32,7 +32,7 @@
         "population": { "$ref": "common.schema.json#/$defs/positiveInteger" },
         "hpTenths": { "$ref": "common.schema.json#/$defs/positiveInteger" },
         "damagePerSecondTenths": { "$ref": "common.schema.json#/$defs/nonNegativeInteger" },
-        "moveTimeMultiplier": { "$ref": "common.schema.json#/$defs/ratio" },
+        "moveTimeMultiplier": { "$ref": "common.schema.json#/$defs/positiveRatio" },
         "vision": {
           "description": "sameZone：本區；sameAndAdjacentZones：本區＋相鄰區。",
           "enum": ["sameZone", "sameAndAdjacentZones"]
@@ -71,7 +71,7 @@
           "minItems": 1,
           "items": { "$ref": "common.schema.json#/$defs/id" }
         },
-        "multiplier": { "$ref": "common.schema.json#/$defs/ratio" }
+        "multiplier": { "$ref": "common.schema.json#/$defs/positiveRatio" }
       },
       "required": ["targets", "multiplier"],
       "additionalProperties": false

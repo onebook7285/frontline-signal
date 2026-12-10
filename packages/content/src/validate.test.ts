@@ -118,6 +118,16 @@ describe('schema 檢查', () => {
   it.each<[string, (content: Mutable<ContentBundle>) => void, ContentErrorCode]>([
     ['負值', (c) => void (at(c.units.units, 0).cost = -30), 'negative-value'],
     ['小於最小值', (c) => void (c.rules.ticksPerSecond = 0), 'below-minimum'],
+    [
+      '移動倍率為 0（會變瞬移）',
+      (c) => void (at(c.units.units, 0).moveTimeMultiplier.num = 0),
+      'below-minimum',
+    ],
+    [
+      '克制倍率為 0（傷害歸零）',
+      (c) => void (at(at(c.units.units, 0).counters, 0).multiplier.num = 0),
+      'below-minimum',
+    ],
     ['非整數', (c) => void (c.intel.scan.cost = 2.5), 'invalid-type'],
     [
       '列舉外的值',
@@ -138,6 +148,23 @@ describe('schema 檢查', () => {
     expect(codes((c) => Object.assign(at(c.map.zones, 0).position, { z: 0 }))).toEqual([
       'unknown-field',
     ]);
+  });
+
+  it('`__proto__` 這類鍵也當成未知欄位，不會跳過檢查', () => {
+    // JSON.parse 會把 "__proto__" 建成自有欄位；驗證器不能從原型鏈拿到 schema。
+    const rules = JSON.parse(
+      JSON.stringify(cp1Content.rules).replace('{', '{"__proto__":{"anything":-5},'),
+    ) as unknown;
+    expect(Object.keys(rules as object)).toContain('__proto__');
+    expect(validateAgainstSchema(rules, 'rules.schema.json', contentSchemas)).toEqual([
+      expect.objectContaining({ code: 'unknown-field', path: '/__proto__' }),
+    ]);
+    const bundle = JSON.parse(
+      JSON.stringify(cp1Content).replace('{', '{"constructor":{},"toString":1,'),
+    ) as unknown;
+    expect(
+      validateAgainstSchema(bundle, CONTENT_SCHEMA, contentSchemas).map((error) => error.path),
+    ).toEqual(['/constructor', '/toString']);
   });
 
   it('錯誤帶 JSON pointer 路徑', () => {

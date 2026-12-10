@@ -47,6 +47,16 @@
       },
       "required": ["num", "den"],
       "additionalProperties": false
+    },
+    "positiveRatio": {
+      "description": "大於 0 的整數分數 num/den（倍率不能是 0）；套用時先乘後除、無條件捨去。",
+      "type": "object",
+      "properties": {
+        "num": { "$ref": "#/$defs/positiveInteger" },
+        "den": { "$ref": "#/$defs/positiveInteger" }
+      },
+      "required": ["num", "den"],
+      "additionalProperties": false
     }
   }
 }
