@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ai.schema.json",
+  "title": "AI v0 參數",
+  "description": "AI 決策頻率與估算參數（cp1-intel-greybox §4.5）。",
+  "type": "object",
+  "properties": {
+    "$schema": { "$ref": "common.schema.json#/$defs/fileSchema" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "rulesVersion": { "$ref": "common.schema.json#/$defs/rulesVersion" },
+    "decisionIntervalTicks": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+    "contactSizeEstimates": {
+      "description": "每種接觸群規模估計為幾個步兵當量；每種規模恰好一筆。",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/contactSizeEstimate" }
+    },
+    "unitEquivalents": {
+      "description": "每個兵種折合幾個步兵當量；每個兵種恰好一筆。",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/unitEquivalent" }
+    },
+    "reinforcementMargin": {
+      "description": "派出當量至少要比估計多出的步兵當量。",
+      "$ref": "common.schema.json#/$defs/nonNegativeInteger"
+    },
+    "attack": {
+      "type": "object",
+      "properties": {
+        "minControlledNodes": { "$ref": "common.schema.json#/$defs/nonNegativeInteger" },
+        "minInfantryEquivalents": { "$ref": "common.schema.json#/$defs/nonNegativeInteger" }
+      },
+      "required": ["minControlledNodes", "minInfantryEquivalents"],
+      "additionalProperties": false
+    },
+    "decoyAttemptIntervalTicks": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+    "productionWeights": {
+      "description": "生產比例；每個兵種恰好一筆。",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/productionWeight" }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "rulesVersion",
+    "decisionIntervalTicks",
+    "contactSizeEstimates",
+    "unitEquivalents",
+    "reinforcementMargin",
+    "attack",
+    "decoyAttemptIntervalTicks",
+    "productionWeights"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "contactSizeEstimate": {
+      "type": "object",
+      "properties": {
+        "size": { "$ref": "common.schema.json#/$defs/id" },
+        "infantryEquivalents": { "$ref": "common.schema.json#/$defs/nonNegativeInteger" }
+      },
+      "required": ["size", "infantryEquivalents"],
+      "additionalProperties": false
+    },
+    "unitEquivalent": {
+      "type": "object",
+      "properties": {
+        "unitType": { "$ref": "common.schema.json#/$defs/id" },
+        "infantryEquivalents": { "$ref": "common.schema.json#/$defs/ratio" }
+      },
+      "required": ["unitType", "infantryEquivalents"],
+      "additionalProperties": false
+    },
+    "productionWeight": {
+      "type": "object",
+      "properties": {
+        "unitType": { "$ref": "common.schema.json#/$defs/id" },
+        "weight": { "$ref": "common.schema.json#/$defs/positiveInteger" }
+      },
+      "required": ["unitType", "weight"],
+      "additionalProperties": false
+    }
+  }
+}

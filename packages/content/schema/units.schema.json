@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "units.schema.json",
+  "title": "單位與建築類型",
+  "description": "兵種與建築類型（cp1-intel-greybox §3、§4.1、§4.2）。",
+  "type": "object",
+  "properties": {
+    "$schema": { "$ref": "common.schema.json#/$defs/fileSchema" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "rulesVersion": { "$ref": "common.schema.json#/$defs/rulesVersion" },
+    "units": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/unit" }
+    },
+    "structures": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/structure" }
+    }
+  },
+  "required": ["schemaVersion", "rulesVersion", "units", "structures"],
+  "additionalProperties": false,
+  "$defs": {
+    "unit": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "name": { "$ref": "common.schema.json#/$defs/name" },
+        "cost": { "$ref": "common.schema.json#/$defs/nonNegativeInteger" },
+        "buildTicks": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+        "population": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+        "hpTenths": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+        "damagePerSecondTenths": { "$ref": "common.schema.json#/$defs/nonNegativeInteger" },
+        "moveTimeMultiplier": { "$ref": "common.schema.json#/$defs/ratio" },
+        "vision": {
+          "description": "sameZone：本區；sameAndAdjacentZones：本區＋相鄰區。",
+          "enum": ["sameZone", "sameAndAdjacentZones"]
+        },
+        "attackRange": {
+          "description": "sameZone：只打同區；sameAndAdjacentConfirmed：同區，或相鄰區中對己方為已確認的目標。",
+          "enum": ["sameZone", "sameAndAdjacentConfirmed"]
+        },
+        "counters": {
+          "description": "克制：對列出的兵種或建築類型的傷害倍率。",
+          "type": "array",
+          "items": { "$ref": "#/$defs/counter" }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "cost",
+        "buildTicks",
+        "population",
+        "hpTenths",
+        "damagePerSecondTenths",
+        "moveTimeMultiplier",
+        "vision",
+        "attackRange",
+        "counters"
+      ],
+      "additionalProperties": false
+    },
+    "counter": {
+      "type": "object",
+      "properties": {
+        "targets": {
+          "description": "兵種 ID 或建築類型 ID。",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "common.schema.json#/$defs/id" }
+        },
+        "multiplier": { "$ref": "common.schema.json#/$defs/ratio" }
+      },
+      "required": ["targets", "multiplier"],
+      "additionalProperties": false
+    },
+    "structure": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "name": { "$ref": "common.schema.json#/$defs/name" },
+        "role": {
+          "description": "hq：歸零即終局；outpost：前哨。",
+          "enum": ["hq", "outpost"]
+        },
+        "hpTenths": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+        "firstDestroyBonusSupply": {
+          "description": "首次被摧毀時給攻方的一次性補給。",
+          "$ref": "common.schema.json#/$defs/nonNegativeInteger"
+        }
+      },
+      "required": ["id", "name", "role", "hpTenths", "firstDestroyBonusSupply"],
+      "additionalProperties": false
+    }
+  }
+}
