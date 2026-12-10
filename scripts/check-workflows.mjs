@@ -9,8 +9,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 
 /**
- * GitHub-hosted runner 的官方標籤。GitHub 新增官方標籤時在這裡補上。
- * 來源：GitHub Docs「GitHub-hosted runners」標準與 larger runner 的 macOS 標籤。
+ * 免費標準 GitHub-hosted runner 的官方標籤。GitHub 新增標準標籤時在這裡補上。
+ * 來源：GitHub Docs「GitHub-hosted runners」的標準 runner 標籤。
+ * 不收 larger runner（例如 macos-*-large／-xlarge）：會另外計費。
  */
 export const GITHUB_HOSTED_LABELS = new Set([
   'ubuntu-latest',
@@ -29,16 +30,6 @@ export const GITHUB_HOSTED_LABELS = new Set([
   'macos-14',
   'macos-13',
   'macos-15-intel',
-  'macos-latest-large',
-  'macos-26-large',
-  'macos-15-large',
-  'macos-14-large',
-  'macos-13-large',
-  'macos-latest-xlarge',
-  'macos-26-xlarge',
-  'macos-15-xlarge',
-  'macos-14-xlarge',
-  'macos-13-xlarge',
 ]);
 
 const EXPRESSION = /^\$\{\{\s*(.*?)\s*\}\}$/s;
@@ -124,7 +115,9 @@ function checkRunsOn(runsOn, strategy, where) {
     return [`${where}：不得使用 self-hosted runner`];
   }
   if (!GITHUB_HOSTED_LABELS.has(label)) {
-    return [`${where}：runs-on 標籤「${label}」不是 GitHub-hosted runner 的官方標籤`];
+    return [
+      `${where}：runs-on 標籤「${label}」不在允許清單（免費標準 GitHub-hosted runner 的官方標籤）`,
+    ];
   }
   return [];
 }

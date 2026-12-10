@@ -8,8 +8,9 @@ on:
 permissions:
   contents: read
 
+# PR 上新 push 會取消同一 PR 的舊執行；push 到 main 每次各自一組，不互相取消。
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:

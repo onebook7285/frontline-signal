@@ -21,13 +21,13 @@
 
 ## 標準指令
 
-由 CP1-01（A01）建立；建立前這些指令尚不存在。
+實際內容以根目錄 `package.json` 的 `scripts` 為準。
 
 | 指令 | 用途 |
 |---|---|
 | `npm ci` | 安裝相依 |
 | `npm run dev` | 本機開發伺服器 |
-| `npm run verify` | lint＋typecheck＋schema 檢查＋單元測試（PR 必過） |
+| `npm run verify` | lint＋typecheck＋workflow 與 schema 檢查＋單元測試（PR 必過） |
 | `npm run test:e2e` | 瀏覽器 smoke |
 | `npm run build` | 產出靜態檔 |
 
@@ -36,7 +36,7 @@
 - 本 repo 公開、MIT。**不得**提交：主機名稱、內網位址、runner 或機器規格、內部帳號、token、金鑰、`.env` 檔（公開的 GitHub 帳號，例如 CODEOWNERS，不在此限）。
 - 不得提交試玩者個資或原始試玩紀錄；只收去識別化的彙總結果。
 - 不得提交來源或授權不明的素材（見 README「素材與授權」）。
-- CI 只用 GitHub-hosted runner（`runs-on: ubuntu-latest` 等官方標籤）；**不得**使用 `self-hosted` runner，也不得新增會在 fork PR 上取得 secrets 的觸發（例如 `pull_request_target`）。
+- CI 只用免費的標準 GitHub-hosted runner（`runs-on: ubuntu-latest` 等官方標籤，不用另外計費的 larger runner）；**不得**使用 `self-hosted` runner，也不得新增會在 fork PR 上取得 secrets 的觸發（例如 `pull_request_target`）。
 - 唯一的部署是 GitHub Pages 試玩版（`.github/workflows/pages.yml`，CP1-07 起）；其他部署、預覽環境與私有 CI 不在本 repo 管理範圍。
 
 ## 工單
@@ -50,7 +50,7 @@
 
 ## 交付與 review
 
-- 一張工單一個 branch、一個 PR；PR 描述寫 `Closes #N`，逐條對照工單驗收條件，附 `npm run verify` 結果。CP1-01 合併前 `verify` 還不存在，其他 PR 寫 `NOT RUN` 與原因，不能寫成通過。
+- 一張工單一個 branch、一個 PR；PR 描述寫 `Closes #N`，逐條對照工單驗收條件，附 `npm run verify` 結果；沒跑的驗證寫 `NOT RUN` 與原因，不能寫成通過。
 - 規則參數變動要同步更新 `docs/agent-plan.md`；方向或架構變動另開 ADR（由維護者決定）。
 - 不擴大工單範圍。
 - 每個 PR 至少要有一位維護者 review approve 才能 merge；merge 由維護者以 squash merge 進行，作者不 merge 自己的 PR。

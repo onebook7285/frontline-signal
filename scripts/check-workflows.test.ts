@@ -33,6 +33,8 @@ describe('check:workflows', () => {
     ['陣列含 self-hosted', 'runs-on: [self-hosted, linux, x64]'],
     ['labels 含 self-hosted', 'runs-on:\n  labels: [self-hosted]'],
     ['非官方標籤', 'runs-on: my-runner'],
+    ['付費 larger runner', 'runs-on: macos-latest-large'],
+    ['付費 larger runner（xlarge）', 'runs-on: macos-15-xlarge'],
     ['runner group', 'runs-on:\n  group: private-pool\n  labels: ubuntu-latest'],
     ['無法判定的運算式', 'runs-on: ${{ inputs.runner }}'],
     [
