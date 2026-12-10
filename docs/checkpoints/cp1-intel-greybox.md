@@ -148,7 +148,7 @@ CP1 刻意不做 3D、不做美術、不做研發。若在最陽春的呈現下�
 
 ## 5. 工單拆解
 
-依賴：`CP1-01 → 全部`；`CP1-02 → 03/04/05/06`；`CP1-03 → 04 → 05`；`CP1-06` 在 02 完成後先用 mock `PlayerView` 開發，04 合併後接真資料，05 合併後驗收完整對局；`CP1-07 → CP1-08`。
+依賴：`CP1-01 → 02–08`（CP1-09 平行，不依賴 CP1-01）；`CP1-02 → 03/04/05/06`；`CP1-03 → 04 → 05`；`CP1-06` 在 02 完成後先用 mock `PlayerView` 開發，04 合併後接真資料，05 合併後驗收完整對局；`CP1-07 → CP1-08`。
 
 | ID | 標題 | 對應 | 大小 | 依賴 |
 |---|---|---|---|---|
@@ -166,9 +166,10 @@ CP1 刻意不做 3D、不做美術、不做研發。若在最陽春的呈現下�
 
 - npm workspaces：`packages/sim`、`packages/content`、`apps/web`、`fixtures/`；TypeScript strict、Vite、Vitest、ESLint、Prettier；`.nvmrc` 釘 Node 主版本。
 - `npm run verify` = lint＋typecheck＋schema 檢查＋單元測試；`test:e2e` 先放可執行的空殼。
-- `.github/workflows/ci.yml`：PR 與 push 到 `main` 時跑 `npm ci && npm run verify`；只用 GitHub-hosted runner。
+- `.github/workflows/ci.yml`：PR 與 push 到 `main` 時跑 `npm ci && npm run verify`；只用 GitHub-hosted runner（`runs-on: ubuntu-latest`），不得使用 `self-hosted`。
+- `npm run verify` 內含一項檢查：`.github/workflows/` 任何檔案的 `runs-on` 只要出現 `self-hosted` 或非 GitHub-hosted 標籤就失敗。
 - 一條 ESLint 規則或測試確保 `packages/sim` 不得 import DOM、`three`、`pixi.js`，也不得使用 `Date`、`performance`、`Math.random`。
-- **驗收**：乾淨 checkout 執行 `npm ci && npm run verify` 通過；CI 在 PR 上綠燈；故意在 sim 加 `Math.random()` 會讓 verify 失敗。
+- **驗收**：乾淨 checkout 執行 `npm ci && npm run verify` 通過；CI 在 PR 上綠燈；故意在 sim 加 `Math.random()` 會讓 verify 失敗；故意把 workflow 的 `runs-on` 改成 `self-hosted` 也會讓 verify 失敗。
 
 ### CP1-02｜內容 schema 與契約型別
 

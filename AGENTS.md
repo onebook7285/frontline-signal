@@ -33,13 +33,25 @@
 
 ## 公開 repo 規則
 
-- 本 repo 公開、MIT。**不得**提交：主機名稱、內網位址、runner 或機器規格、帳號、token、金鑰、`.env` 檔。
+- 本 repo 公開、MIT。**不得**提交：主機名稱、內網位址、runner 或機器規格、內部帳號、token、金鑰、`.env` 檔（公開的 GitHub 帳號，例如 CODEOWNERS，不在此限）。
 - 不得提交試玩者個資或原始試玩紀錄；只收去識別化的彙總結果。
 - 不得提交來源或授權不明的素材（見 README「素材與授權」）。
+- CI 只用 GitHub-hosted runner（`runs-on: ubuntu-latest` 等官方標籤）；**不得**使用 `self-hosted` runner，也不得新增會在 fork PR 上取得 secrets 的觸發（例如 `pull_request_target`）。
 - 部署、預覽環境與私有 CI 不在本 repo 管理範圍。
 
-## 交付
+## 工單
 
-- 一張工單一個 branch、一個 PR；PR 描述逐條對照工單驗收條件，附 `npm run verify` 結果。
-- 規則參數變動要同步更新 `docs/agent-plan.md`；方向或架構變動另開 ADR。
-- 不擴大工單範圍；發現範圍外問題就另開 issue。
+本節與下一節適用於 coding agents；人類貢獻者照 `CONTRIBUTING.md`。
+
+- 只做維護者指派的工單（GitHub issue，標題 `CPx-yy｜…`）。工單由維護者開立與修改，coding agent **不自行開 issue、不改工單內容**（包括試玩報告等需要新 issue 的產出：把內容貼在工單留言，由維護者建立）。
+- 需要新工作、發現範圍外問題、工單有矛盾或缺少決策（DEC／ADR）時，在該工單或 PR 留言說明（附證據），等維護者裁定，不要自行假設。
+- 依賴以 checkpoint 文件第 5 節為準，「合併」才算完成。允許分階段的工單（例如先用 mock 開發）可以先做到該階段為止。依賴未完成時在工單留言說明卡在哪裡。
+- 需要實機（iPad）、真人試玩或內部資源的驗收項目，agent 做不到時在 PR 標為 `NOT VERIFIED` 並寫原因，交給維護者；不得用模擬或 CI 結果宣稱實機驗收通過。
+
+## 交付與 review
+
+- 一張工單一個 branch、一個 PR；PR 描述寫 `Closes #N`，逐條對照工單驗收條件，附 `npm run verify` 結果。CP1-01 合併前 `verify` 還不存在，其他 PR 寫 `NOT RUN` 與原因，不能寫成通過。
+- 規則參數變動要同步更新 `docs/agent-plan.md`；方向或架構變動另開 ADR（由維護者決定）。
+- 不擴大工單範圍。
+- 每個 PR 至少要有一位維護者 review approve 才能 merge；merge 由 repo owner 進行，作者不 merge 自己的 PR。
+- review 意見逐條回覆：已修正（附 commit）或說明不修的理由；不要自行 resolve 別人開的討論。修正後重跑相關驗證、更新 PR 描述中的證據，再請求重新 review。最新 commit 的 CI 綠燈且有有效 approve，才算可以交給 owner merge。
