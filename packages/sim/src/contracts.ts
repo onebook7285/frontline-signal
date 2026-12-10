@@ -119,11 +119,7 @@ export type CommandRejectReason =
 // ─── 事件（§4.6） ───────────────────────────────────────────────
 
 export type MatchEndReason =
-  | 'hqDestroyed'
-  | 'bothHqDestroyed'
-  | 'timeoutHqHp'
-  | 'timeoutNodes'
-  | 'timeoutDraw';
+  'hqDestroyed' | 'bothHqDestroyed' | 'timeoutHqHp' | 'timeoutNodes' | 'timeoutDraw';
 
 export type CommandRecord<S extends Side = Side> = S extends Side
   ? {
