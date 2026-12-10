@@ -70,8 +70,20 @@ describe('mock PlayerView 與內容一致', () => {
       ...view.ownDecoys.map((decoy) => decoy.zone),
       ...view.intel.scan.active.map((scan) => scan.zone),
       ...(view.outcome?.decoyRecords.map((record) => record.zone) ?? []),
+      ...view.seenZones,
     ];
     for (const zone of zones) expect(zoneIds).toContain(zone);
+    // 己方單位所在的區、自己放的假接觸都必須落在見過的區裡（§4.3）。
+    expect(new Set(view.seenZones).size).toBe(view.seenZones.length);
+    for (const zone of [
+      ...view.ownUnits.map((unit) => unit.zone),
+      ...view.ownDecoys.map((decoy) => decoy.zone),
+      ...(view.outcome?.decoyRecords
+        .filter((record) => record.ownerSide === view.side)
+        .map((record) => record.zone) ?? []),
+    ]) {
+      expect(view.seenZones).toContain(zone);
+    }
     for (const unit of [...view.ownUnits, ...view.enemyUnits, ...view.productionQueue]) {
       expect(unitIds).toContain(unit.unitType);
     }

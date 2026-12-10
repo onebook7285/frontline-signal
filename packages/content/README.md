@@ -18,7 +18,7 @@
 
 - 時間一律以 tick 表示（10 Hz，`ticksPerSecond`）：8 秒寫成 `80`。
 - HP 與傷害以 1/10 點儲存（`hpTenths`、`damagePerSecondTenths`）：HP 100 寫成 `1000`。
-- 倍率是整數分數 `{ "num": 3, "den": 2 }`，套用時先乘後除、無條件捨去。
+- 倍率是整數分數 `{ "num": 3, "den": 2 }`，套用時先乘後除、無條件捨去。移動倍率與克制倍率的 `num` 至少為 1（`positiveRatio`），避免瞬移或傷害歸零。
 - 連通是雙向的；實際移動時間＝連通類型的 `moveTicks` × 兵種的 `moveTimeMultiplier`。
 - 地圖完全由資料表達：程式不得寫死區、節點或建築 ID（`scripts/contracts-spec.test.ts` 會檢查）。
 

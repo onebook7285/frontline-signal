@@ -120,6 +120,17 @@ function deepEqual(a, b) {
   return false;
 }
 
+/**
+ * 只取物件自己的欄位：`obj['__proto__']` 之類的鍵不會拿到原型鏈上的東西。
+ * @template T
+ * @param {Readonly<Record<string, T>>} obj
+ * @param {string} key
+ * @returns {T | undefined}
+ */
+function ownValue(obj, key) {
+  return Object.hasOwn(obj, key) ? obj[key] : undefined;
+}
+
 /** @param {string} segment */
 function escapePointer(segment) {
   return segment.replaceAll('~', '~0').replaceAll('/', '~1');
@@ -134,13 +145,13 @@ function escapePointer(segment) {
 function resolveRef(ref, currentFile, registry) {
   const [filePart = '', pointer = ''] = ref.split('#');
   const file = filePart === '' ? currentFile : filePart;
-  const root = registry[file];
+  const root = ownValue(registry, file);
   if (!root) throw new Error(`schema $ref 找不到檔案：${ref}（來自 ${currentFile}）`);
   /** @type {unknown} */
   let node = root;
   for (const raw of pointer.split('/').slice(1)) {
     const segment = raw.replaceAll('~1', '/').replaceAll('~0', '~');
-    node = isObject(node) ? node[segment] : undefined;
+    node = isObject(node) ? ownValue(node, segment) : undefined;
   }
   if (!isObject(node)) throw new Error(`schema $ref 無法解析：${ref}（來自 ${currentFile}）`);
   return { schema: node, file };
@@ -224,7 +235,7 @@ function validateNode(value, schema, file, path, registry, errors) {
     }
     for (const [key, child] of Object.entries(value)) {
       const childPath = `${path}/${escapePointer(key)}`;
-      const childSchema = properties[key];
+      const childSchema = ownValue(properties, key);
       if (isObject(childSchema)) {
         validateNode(child, childSchema, file, childPath, registry, errors);
       } else if (schema.additionalProperties === false) {
@@ -244,7 +255,7 @@ function validateNode(value, schema, file, path, registry, errors) {
  * @returns {ContentError[]}
  */
 export function validateAgainstSchema(value, schemaFile, registry) {
-  const schema = registry[schemaFile];
+  const schema = ownValue(registry, schemaFile);
   if (!schema) throw new Error(`找不到 schema：${schemaFile}`);
   /** @type {ContentError[]} */
   const errors = [];

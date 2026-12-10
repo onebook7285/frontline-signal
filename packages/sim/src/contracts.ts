@@ -293,6 +293,11 @@ export interface PlayerView<S extends Side> {
   readonly lastKnown: readonly LastKnownView<S>[];
   /** 自己放的假接觸。放置方不會得知是否被識破。 */
   readonly ownDecoys: readonly OwnDecoyView<S>[];
+  /**
+   * 己方曾見過的區（§4.3：假接觸只能放在這些區，否則 decoy 指令以 zoneNeverSeen 拒絕）。
+   * 曾有己方單位或建築在場、在己方視野內或被己方掃描過的區都算；只增不減、不重複，順序不具意義。
+   */
+  readonly seenZones: readonly ZoneId[];
   readonly supplyNodes: readonly SupplyNodeView[];
   readonly structures: readonly StructureView[];
   readonly intel: IntelStatusView;
@@ -360,7 +365,11 @@ export interface SupplyNodeView {
   readonly nodeId: SupplyNodeId;
   readonly zone: ZoneId;
   readonly owner: Side | null;
-  /** 占領進度；沒有人在占領時為 null。 */
+  /**
+   * 占領進度；沒有人在占領時為 null。
+   * 對手的占領進度等於透露「該區只有對手的作戰單位」，所以只有該區此刻對觀察方可見時才提供，
+   * 否則一律為 null（由 CP1-04 實作與測試）。
+   */
   readonly capture: { readonly side: Side; readonly progressTicks: number } | null;
 }
 
