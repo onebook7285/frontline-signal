@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "intel.schema.json",
+  "title": "情報行動",
+  "description": "接觸群規模、掃描、假接觸與最後已知位置（cp1-intel-greybox §4.3）。",
+  "type": "object",
+  "properties": {
+    "$schema": { "$ref": "common.schema.json#/$defs/fileSchema" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "rulesVersion": { "$ref": "common.schema.json#/$defs/rulesVersion" },
+    "contactSizes": {
+      "description": "由小到大排列，區間從 1 開始連續不重疊；最後一筆的 maxEntities 為 null（無上限）。",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/contactSize" }
+    },
+    "lastKnownFadeTicks": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+    "scan": {
+      "type": "object",
+      "properties": {
+        "cost": { "$ref": "common.schema.json#/$defs/nonNegativeInteger" },
+        "cooldownTicks": { "$ref": "common.schema.json#/$defs/nonNegativeInteger" },
+        "revealTicks": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+        "exposedDecoyMarkerTicks": {
+          "description": "被識破的假接觸在掃描方畫面標示「無實體」的時間。",
+          "$ref": "common.schema.json#/$defs/positiveInteger"
+        }
+      },
+      "required": ["cost", "cooldownTicks", "revealTicks", "exposedDecoyMarkerTicks"],
+      "additionalProperties": false
+    },
+    "decoy": {
+      "type": "object",
+      "properties": {
+        "cost": { "$ref": "common.schema.json#/$defs/nonNegativeInteger" },
+        "cooldownTicks": { "$ref": "common.schema.json#/$defs/nonNegativeInteger" },
+        "maxActive": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+        "lifetimeTicks": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+        "displaySize": {
+          "description": "假接觸固定顯示的接觸群規模 ID。",
+          "$ref": "common.schema.json#/$defs/id"
+        }
+      },
+      "required": ["cost", "cooldownTicks", "maxActive", "lifetimeTicks", "displaySize"],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "rulesVersion",
+    "contactSizes",
+    "lastKnownFadeTicks",
+    "scan",
+    "decoy"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "contactSize": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "name": { "$ref": "common.schema.json#/$defs/name" },
+        "minEntities": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+        "maxEntities": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        }
+      },
+      "required": ["id", "name", "minEntities", "maxEntities"],
+      "additionalProperties": false
+    }
+  }
+}

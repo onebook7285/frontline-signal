@@ -1,0 +1,26 @@
+{
+  "$schema": "../schema/ai.schema.json",
+  "schemaVersion": 1,
+  "rulesVersion": "cp1-greybox.1",
+  "decisionIntervalTicks": 20,
+  "contactSizeEstimates": [
+    { "size": "small", "infantryEquivalents": 2 },
+    { "size": "medium", "infantryEquivalents": 4 },
+    { "size": "large", "infantryEquivalents": 7 }
+  ],
+  "unitEquivalents": [
+    { "unitType": "infantry", "infantryEquivalents": { "num": 1, "den": 1 } },
+    { "unitType": "recon", "infantryEquivalents": { "num": 1, "den": 2 } },
+    { "unitType": "armor", "infantryEquivalents": { "num": 2, "den": 1 } },
+    { "unitType": "artillery", "infantryEquivalents": { "num": 1, "den": 1 } }
+  ],
+  "reinforcementMargin": 1,
+  "attack": { "minControlledNodes": 2, "minInfantryEquivalents": 12 },
+  "decoyAttemptIntervalTicks": 900,
+  "productionWeights": [
+    { "unitType": "infantry", "weight": 4 },
+    { "unitType": "armor", "weight": 2 },
+    { "unitType": "recon", "weight": 2 },
+    { "unitType": "artillery", "weight": 1 }
+  ]
+}

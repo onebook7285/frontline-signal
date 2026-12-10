@@ -1,0 +1,13 @@
+{
+  "$schema": "../schema/rules.schema.json",
+  "schemaVersion": 1,
+  "rulesVersion": "cp1-greybox.1",
+  "ticksPerSecond": 10,
+  "maxMatchTicks": 7200,
+  "combatIntervalTicks": 10,
+  "startingSupply": 120,
+  "income": { "intervalTicks": 100, "base": 10, "perControlledNode": 8 },
+  "populationCap": 30,
+  "productionQueueLimit": 3,
+  "nodeCaptureTicks": 100
+}
