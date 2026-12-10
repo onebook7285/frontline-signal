@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content.schema.json",
+  "title": "內容套組",
+  "description": "一套完整的規則內容：packages/content/data 的五個檔案組合而成，也是 fixtures/content 的格式。",
+  "type": "object",
+  "properties": {
+    "$schema": { "$ref": "common.schema.json#/$defs/fileSchema" },
+    "rules": { "$ref": "rules.schema.json" },
+    "units": { "$ref": "units.schema.json" },
+    "map": { "$ref": "map.schema.json" },
+    "intel": { "$ref": "intel.schema.json" },
+    "ai": { "$ref": "ai.schema.json" }
+  },
+  "required": ["rules", "units", "map", "intel", "ai"],
+  "additionalProperties": false
+}

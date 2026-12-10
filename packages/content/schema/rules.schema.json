@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rules.schema.json",
+  "title": "對局規則",
+  "description": "tick 頻率、經濟、排產、占點與終局參數（cp1-intel-greybox §3、§4.1、§4.2、§4.4）。",
+  "type": "object",
+  "properties": {
+    "$schema": { "$ref": "common.schema.json#/$defs/fileSchema" },
+    "schemaVersion": { "$ref": "common.schema.json#/$defs/schemaVersion" },
+    "rulesVersion": { "$ref": "common.schema.json#/$defs/rulesVersion" },
+    "ticksPerSecond": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+    "maxMatchTicks": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+    "combatIntervalTicks": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+    "startingSupply": { "$ref": "common.schema.json#/$defs/nonNegativeInteger" },
+    "income": {
+      "type": "object",
+      "properties": {
+        "intervalTicks": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+        "base": { "$ref": "common.schema.json#/$defs/nonNegativeInteger" },
+        "perControlledNode": { "$ref": "common.schema.json#/$defs/nonNegativeInteger" }
+      },
+      "required": ["intervalTicks", "base", "perControlledNode"],
+      "additionalProperties": false
+    },
+    "populationCap": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+    "productionQueueLimit": { "$ref": "common.schema.json#/$defs/positiveInteger" },
+    "nodeCaptureTicks": { "$ref": "common.schema.json#/$defs/positiveInteger" }
+  },
+  "required": [
+    "schemaVersion",
+    "rulesVersion",
+    "ticksPerSecond",
+    "maxMatchTicks",
+    "combatIntervalTicks",
+    "startingSupply",
+    "income",
+    "populationCap",
+    "productionQueueLimit",
+    "nodeCaptureTicks"
+  ],
+  "additionalProperties": false
+}

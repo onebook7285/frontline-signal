@@ -1,0 +1,48 @@
+{
+  "$schema": "../../schema/map.schema.json",
+  "schemaVersion": 1,
+  "rulesVersion": "cp1-greybox.1",
+  "id": "crossroads-6",
+  "name": "Crossroads-6",
+  "linkKinds": [
+    { "id": "vertical", "name": "縱向", "moveTicks": 80 },
+    { "id": "lateral", "name": "橫向換側", "moveTicks": 120 }
+  ],
+  "zones": [
+    { "id": "b-hq", "name": "B-HQ", "position": { "col": 1, "row": 0 } },
+    { "id": "b-l", "name": "B-L", "position": { "col": 0, "row": 1 } },
+    { "id": "b-r", "name": "B-R", "position": { "col": 2, "row": 1 } },
+    { "id": "mid-l", "name": "Mid-L", "position": { "col": 0, "row": 2 } },
+    { "id": "mid-r", "name": "Mid-R", "position": { "col": 2, "row": 2 } },
+    { "id": "a-l", "name": "A-L", "position": { "col": 0, "row": 3 } },
+    { "id": "a-r", "name": "A-R", "position": { "col": 2, "row": 3 } },
+    { "id": "a-hq", "name": "A-HQ", "position": { "col": 1, "row": 4 } }
+  ],
+  "links": [
+    { "from": "b-hq", "to": "b-l", "kind": "vertical" },
+    { "from": "b-hq", "to": "b-r", "kind": "vertical" },
+    { "from": "b-l", "to": "b-r", "kind": "lateral" },
+    { "from": "b-l", "to": "mid-l", "kind": "vertical" },
+    { "from": "b-r", "to": "mid-r", "kind": "vertical" },
+    { "from": "mid-l", "to": "mid-r", "kind": "lateral" },
+    { "from": "mid-l", "to": "a-l", "kind": "vertical" },
+    { "from": "mid-r", "to": "a-r", "kind": "vertical" },
+    { "from": "a-l", "to": "a-r", "kind": "lateral" },
+    { "from": "a-l", "to": "a-hq", "kind": "vertical" },
+    { "from": "a-r", "to": "a-hq", "kind": "vertical" }
+  ],
+  "supplyNodes": [
+    { "id": "node-mid-l", "zone": "mid-l" },
+    { "id": "node-mid-r", "zone": "mid-r" }
+  ],
+  "structures": [
+    { "id": "hq-a", "type": "hq", "side": "A", "zone": "a-hq" },
+    { "id": "outpost-a", "type": "outpost", "side": "A", "zone": "a-l" },
+    { "id": "hq-b", "type": "hq", "side": "B", "zone": "b-hq" },
+    { "id": "outpost-b", "type": "outpost", "side": "B", "zone": "b-r" }
+  ],
+  "spawns": [
+    { "side": "A", "zone": "a-hq" },
+    { "side": "B", "zone": "b-hq" }
+  ]
+}

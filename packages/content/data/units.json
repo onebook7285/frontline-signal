@@ -1,0 +1,69 @@
+{
+  "$schema": "../schema/units.schema.json",
+  "schemaVersion": 1,
+  "rulesVersion": "cp1-greybox.1",
+  "units": [
+    {
+      "id": "infantry",
+      "name": "步兵",
+      "cost": 30,
+      "buildTicks": 50,
+      "population": 1,
+      "hpTenths": 1000,
+      "damagePerSecondTenths": 100,
+      "moveTimeMultiplier": { "num": 5, "den": 4 },
+      "vision": "sameZone",
+      "attackRange": "sameZone",
+      "counters": [{ "targets": ["artillery"], "multiplier": { "num": 3, "den": 2 } }]
+    },
+    {
+      "id": "recon",
+      "name": "偵察",
+      "cost": 45,
+      "buildTicks": 60,
+      "population": 1,
+      "hpTenths": 600,
+      "damagePerSecondTenths": 50,
+      "moveTimeMultiplier": { "num": 3, "den": 4 },
+      "vision": "sameAndAdjacentZones",
+      "attackRange": "sameZone",
+      "counters": []
+    },
+    {
+      "id": "armor",
+      "name": "裝甲",
+      "cost": 70,
+      "buildTicks": 100,
+      "population": 1,
+      "hpTenths": 2600,
+      "damagePerSecondTenths": 180,
+      "moveTimeMultiplier": { "num": 1, "den": 1 },
+      "vision": "sameZone",
+      "attackRange": "sameZone",
+      "counters": [{ "targets": ["infantry"], "multiplier": { "num": 3, "den": 2 } }]
+    },
+    {
+      "id": "artillery",
+      "name": "火砲",
+      "cost": 85,
+      "buildTicks": 120,
+      "population": 1,
+      "hpTenths": 800,
+      "damagePerSecondTenths": 220,
+      "moveTimeMultiplier": { "num": 3, "den": 2 },
+      "vision": "sameZone",
+      "attackRange": "sameAndAdjacentConfirmed",
+      "counters": [{ "targets": ["hq", "outpost"], "multiplier": { "num": 3, "den": 2 } }]
+    }
+  ],
+  "structures": [
+    { "id": "hq", "name": "指揮部", "role": "hq", "hpTenths": 15000, "firstDestroyBonusSupply": 0 },
+    {
+      "id": "outpost",
+      "name": "前哨",
+      "role": "outpost",
+      "hpTenths": 4000,
+      "firstDestroyBonusSupply": 50
+    }
+  ]
+}

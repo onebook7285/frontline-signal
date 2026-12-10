@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common.schema.json",
+  "title": "共用定義",
+  "description": "各內容檔共用的型別。數值一律為整數：時間以 tick（10 Hz）為單位，HP 與傷害以 1/10 點為單位，倍率以分數 num/den 表示。",
+  "$defs": {
+    "schemaVersion": {
+      "description": "內容檔格式版本。格式不相容的改動才遞增。",
+      "const": 1
+    },
+    "rulesVersion": {
+      "description": "規則數值版本。回放以它判斷能否重跑；任何數值改動都要改這個字串。",
+      "type": "string",
+      "pattern": "^[a-z0-9]+([.-][a-z0-9]+)*$"
+    },
+    "fileSchema": {
+      "description": "編輯器用的 schema 路徑，驗證時忽略。",
+      "type": "string"
+    },
+    "id": {
+      "description": "小寫英數與連字號組成的穩定 ID。",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "name": {
+      "description": "顯示名稱。",
+      "type": "string",
+      "minLength": 1
+    },
+    "side": {
+      "enum": ["A", "B"]
+    },
+    "nonNegativeInteger": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "positiveInteger": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "ratio": {
+      "description": "整數分數 num/den；套用時先乘後除、無條件捨去。",
+      "type": "object",
+      "properties": {
+        "num": { "$ref": "#/$defs/nonNegativeInteger" },
+        "den": { "$ref": "#/$defs/positiveInteger" }
+      },
+      "required": ["num", "den"],
+      "additionalProperties": false
+    },
+    "positiveRatio": {
+      "description": "大於 0 的整數分數 num/den（倍率不能是 0）；套用時先乘後除、無條件捨去。",
+      "type": "object",
+      "properties": {
+        "num": { "$ref": "#/$defs/positiveInteger" },
+        "den": { "$ref": "#/$defs/positiveInteger" }
+      },
+      "required": ["num", "den"],
+      "additionalProperties": false
+    }
+  }
+}
