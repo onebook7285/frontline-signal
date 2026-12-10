@@ -46,7 +46,7 @@
 | 測試矩陣（REQ-06） | M1 iPad Safari、M1 Pro 16 GB（Safari／Chromium）、Windows 內顯筆電（型號待補）。記錄 OS、瀏覽器、視窗、DPR 與溫度情境。 |
 | 負載門檻 | 正常場景 60 可動單位：渲染幀間隔 p95 ≤ 33.3 ms、模擬 tick CPU p95 ≤ 8 ms；壓力場景 120 單位不得崩潰或失控。首局必要下載 ≤ 5 MiB（壓縮後）。 |
 | 雙尺度優化 | 遠景切換 2D 棋子並停送高模繪製；低畫質先限 DPR=1、關閉即時陰影與全螢幕後製、批次繪製重複幾何，不改變模擬規則。 |
-| 公開 CI 分層 | PR：lint、typecheck、schema、`packages/sim` 與 `PlayerView` 防作弊測試、單一瀏覽器 smoke。Nightly：多種子回歸與長局穩定性。部署、預覽環境與私有 CI 不在本 repo 範圍。 |
+| 公開 CI 分層 | PR：lint、typecheck、schema、`packages/sim` 與 `PlayerView` 防作弊測試、單一瀏覽器 smoke。Nightly：多種子回歸與長局穩定性。試玩版以 GitHub Pages 發布（CP1-07）；其他部署、預覽環境與私有 CI 不在本 repo 範圍。 |
 
 ## 05｜Roblox 後續路線（非 MVP）
 
