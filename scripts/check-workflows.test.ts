@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { checkWorkflowText, checkWorkflowsDir } from './check-workflows.mjs';
@@ -21,6 +22,8 @@ describe('check:workflows', () => {
   it.each([
     'runs-on: ubuntu-latest',
     'runs-on: [ubuntu-24.04]',
+    'runs-on: ubuntu-26.04-arm',
+    'runs-on: macos-26-intel',
     'runs-on:\n  labels: windows-latest',
     'strategy:\n  matrix:\n    os: [ubuntu-latest, macos-latest]\nruns-on: ${{ matrix.os }}',
   ])('接受 GitHub-hosted：%s', (job) => {
@@ -35,6 +38,7 @@ describe('check:workflows', () => {
     ['非官方標籤', 'runs-on: my-runner'],
     ['付費 larger runner', 'runs-on: macos-latest-large'],
     ['付費 larger runner（xlarge）', 'runs-on: macos-15-xlarge'],
+    ['已退役標籤', 'runs-on: macos-13'],
     ['runner group', 'runs-on:\n  group: private-pool\n  labels: ubuntu-latest'],
     ['無法判定的運算式', 'runs-on: ${{ inputs.runner }}'],
     [
@@ -53,6 +57,14 @@ describe('check:workflows', () => {
   it('可重用 workflow 的呼叫 job 不需要 runs-on', () => {
     const text = 'on: push\njobs:\n  call:\n    uses: ./.github/workflows/other.yml\n';
     expect(checkWorkflowText(text)).toEqual([]);
+  });
+
+  it('CI 的 concurrency 依事件分組：PR 用編號、push 用 run_id', () => {
+    const ci = readFileSync(`${rootDir}.github/workflows/ci.yml`, 'utf8');
+    const group = /^\s*group:\s*(.+)$/m.exec(ci)?.[1] ?? '';
+    expect(group).toContain("format('pr-{0}', github.event.pull_request.number)");
+    expect(group).toContain("format('push-{0}', github.run_id)");
+    expect(group).not.toContain('head_ref');
   });
 
   it('YAML 解析失敗時拒絕', () => {

@@ -10,25 +10,30 @@ import { parse } from 'yaml';
 
 /**
  * 免費標準 GitHub-hosted runner 的官方標籤。GitHub 新增標準標籤時在這裡補上。
- * 來源：GitHub Docs「GitHub-hosted runners」的標準 runner 標籤。
+ * 來源：GitHub Docs「GitHub-hosted runners」公開 repo 的標準 runner 表（2026-12 對照）；
+ * 已退役的標籤（例如 macos-13）不收，job 會因 runner 不存在而失敗。
  * 不收 larger runner（例如 macos-*-large／-xlarge）：會另外計費。
  */
 export const GITHUB_HOSTED_LABELS = new Set([
   'ubuntu-latest',
   'ubuntu-slim',
+  'ubuntu-26.04',
   'ubuntu-24.04',
   'ubuntu-22.04',
+  'ubuntu-26.04-arm',
   'ubuntu-24.04-arm',
   'ubuntu-22.04-arm',
   'windows-latest',
   'windows-2025',
+  'windows-2025-vs2026',
   'windows-2022',
   'windows-11-arm',
+  'windows-11-vs2026-arm',
   'macos-latest',
   'macos-26',
   'macos-15',
-  'macos-14',
-  'macos-13',
+  'xcode-27',
+  'macos-26-intel',
   'macos-15-intel',
 ]);
 

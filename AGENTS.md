@@ -28,7 +28,7 @@
 | `npm ci` | 安裝相依 |
 | `npm run dev` | 本機開發伺服器 |
 | `npm run verify` | lint＋typecheck＋workflow 與 schema 檢查＋單元測試（PR 必過） |
-| `npm run test:e2e` | 瀏覽器 smoke |
+| `npm run test:e2e` | 瀏覽器 smoke（CP1-06 合併前是空殼，只印略過訊息；成功結束不代表測試通過） |
 | `npm run build` | 產出靜態檔 |
 
 ## 公開 repo 規則
