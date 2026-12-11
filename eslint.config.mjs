@@ -52,6 +52,15 @@ const simForbiddenGlobals = [
 
 const simForbiddenModules = ['three', 'pixi.js'];
 
+/**
+ * 情報隔離（AGENTS.md 不變式 3、cp1-intel-greybox §4.5）：AI 只能讀自己的 PlayerView。
+ * packages/sim/src/ai 的非測試檔只能 import 同目錄、../contracts 與 @frontline-signal/content，
+ * 拿不到 WorldState、step、情報層或套件入口；scripts/ai-isolation.test.ts 逐條驗證。
+ * 測試檔不受限，情境測試需要建立真實世界來產生 PlayerView。
+ */
+const AI_ISOLATION_MESSAGE =
+  'AI 只能讀 PlayerView（AGENTS.md 不變式 3）：packages/sim/src/ai 只能 import 同目錄、../contracts 與 @frontline-signal/content';
+
 export default defineConfig(
   {
     ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**'],
@@ -102,6 +111,28 @@ export default defineConfig(
             },
           ],
         },
+      ],
+    },
+  },
+  {
+    files: [`packages/sim/src/ai/${CODE_FILES}`],
+    ignores: ['packages/sim/src/ai/**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: '@frontline-signal/sim', message: AI_ISOLATION_MESSAGE }],
+          patterns: [
+            { regex: '^\\.\\.(?!/contracts$)', message: AI_ISOLATION_MESSAGE },
+            { regex: '^@frontline-signal/sim/', message: AI_ISOLATION_MESSAGE },
+          ],
+        },
+      ],
+      // 取代 packages/sim 的同名規則，所以一併擋下動態 import（含渲染函式庫）與 import('…') 型別。
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'ImportExpression', message: AI_ISOLATION_MESSAGE },
+        { selector: 'TSImportType', message: AI_ISOLATION_MESSAGE },
       ],
     },
   },
