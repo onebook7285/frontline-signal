@@ -24,17 +24,24 @@ export interface CommandFeedback {
   readonly tick: number;
 }
 
+/** 結算後才提供的完整結果；對局進行中 presentation 只能拿到 PlayerView。 */
+export interface MatchResult {
+  readonly view: PlayerView<PlayerSide>;
+  readonly stats: MatchStats;
+  readonly events: readonly GameEvent[];
+}
+
 /**
  * 前端與對局核心之間的唯一介面。
  * 下令一律是 packages/sim 的 CommandBody，由 GameLoop 產生 Command；
  * 暫停／繼續是 LoopControl，不會進入指令佇列。
+ * 對局中不提供對手事件或統計；只有終局後的 getMatchResult() 會回傳完整事件流。
  */
 export interface GameSession {
   readonly side: PlayerSide;
   readonly seed: number;
   getView(): PlayerView<PlayerSide>;
-  getEvents(): readonly GameEvent[];
-  getStats(): MatchStats;
+  getMatchResult(): MatchResult | null;
   submit(body: CommandBody<PlayerSide>): Command<PlayerSide>;
   control(control: LoopControl): void;
   isPaused(): boolean;

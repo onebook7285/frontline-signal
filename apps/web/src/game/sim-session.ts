@@ -13,11 +13,10 @@ import {
   type CommandBody,
   type GameEvent,
   type GameLoop,
-  type MatchStats,
   type LoopControl,
   type PlayerView,
 } from '@frontline-signal/sim';
-import type { CommandFeedback, GameSession, PlayerSide, SessionChange } from './types';
+import type { CommandFeedback, GameSession, MatchResult, PlayerSide, SessionChange } from './types';
 
 const TICK_MS = 100;
 export const DEFAULT_SEED = 1;
@@ -73,12 +72,14 @@ export class SimSession implements GameSession {
     return this.view;
   }
 
-  getEvents(): readonly GameEvent[] {
-    return [...this.events];
-  }
-
-  getStats(): MatchStats {
-    return deriveMatchStats(this.events);
+  /** 終局前回傳 null；呈現層在對局中拿不到對手事件或統計。 */
+  getMatchResult(): MatchResult | null {
+    if (!this.view.outcome) return null;
+    return {
+      view: this.view,
+      stats: deriveMatchStats(this.events),
+      events: [...this.events],
+    };
   }
 
   submit(body: CommandBody<PlayerSide>): Command<PlayerSide> {

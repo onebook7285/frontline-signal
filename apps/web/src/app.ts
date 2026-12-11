@@ -10,8 +10,16 @@ import type {
 import { decoyBody, holdBody, moveBody, produceBody, retreatBody, scanBody } from './commands';
 import { buildEventExport } from './export';
 import { commandKindLabel, formatClock, rejectReasonLabel, ticksToSeconds } from './format';
-import type { CommandFeedback, GameSession, PlayerSide, SessionChange } from './game/types';
+import type {
+  CommandFeedback,
+  GameSession,
+  MatchResult,
+  PlayerSide,
+  SessionChange,
+} from './game/types';
+import { bindPress } from './press';
 import { createBoard, type Board, type TargetingMode } from './render/board';
+import { collectIntelMarkers } from './render/intel';
 import { renderSettlement } from './render/settlement';
 
 type PauseReason = 'manual' | 'background' | null;
@@ -25,6 +33,7 @@ interface UiState {
   lastCommand: Command<PlayerSide> | null;
   commandCount: number;
   lastFeedback: CommandFeedback | null;
+  picker: readonly EntityId<PlayerSide>[] | null;
 }
 
 interface ActionSpec {
@@ -60,6 +69,12 @@ interface AppElements {
   readonly production: HTMLElement;
   readonly productionMeta: HTMLElement;
   readonly productionOptions: HTMLElement;
+  readonly intelPanel: HTMLElement;
+  readonly intelCount: HTMLElement;
+  readonly intelList: HTMLElement;
+  readonly unitPicker: HTMLElement;
+  readonly unitPickerTitle: HTMLElement;
+  readonly unitPickerList: HTMLElement;
   readonly actionBar: HTMLElement;
   readonly sessionBar: HTMLElement;
   readonly rulesVersion: HTMLElement;
@@ -138,6 +153,23 @@ function buildShell(root: HTMLElement): {
         <button type="button" class="ghost-action" data-action="resume-from-banner">繼續</button>
       </div>
       <main class="board-wrap" id="board-wrap"></main>
+      <section class="intel-panel" id="intel-panel" hidden>
+        <div class="intel-panel-head">
+          <h2>情報標記</h2>
+          <span data-field="intel-count"></span>
+        </div>
+        <ul class="intel-list" id="intel-list"></ul>
+      </section>
+      <section class="unit-picker" id="unit-picker" hidden>
+        <div class="unit-picker-head">
+          <h2 data-field="unit-picker-title">選擇單位</h2>
+          <div class="unit-picker-actions">
+            <button type="button" class="ghost-action" data-action="select-picker-all">全選</button>
+            <button type="button" class="ghost-action" data-action="close-unit-picker">關閉</button>
+          </div>
+        </div>
+        <div class="unit-picker-list" id="unit-picker-list"></div>
+      </section>
       <section class="production-panel" id="production" hidden>
         <div class="production-head">
           <h2>生產</h2>
@@ -196,6 +228,12 @@ function buildShell(root: HTMLElement): {
       production: mustQuery<HTMLElement>(shell, '#production'),
       productionMeta: mustQuery<HTMLElement>(shell, '[data-field="production-meta"]'),
       productionOptions: mustQuery<HTMLElement>(shell, '#production-options'),
+      intelPanel: mustQuery<HTMLElement>(shell, '#intel-panel'),
+      intelCount: mustQuery<HTMLElement>(shell, '[data-field="intel-count"]'),
+      intelList: mustQuery<HTMLElement>(shell, '#intel-list'),
+      unitPicker: mustQuery<HTMLElement>(shell, '#unit-picker'),
+      unitPickerTitle: mustQuery<HTMLElement>(shell, '[data-field="unit-picker-title"]'),
+      unitPickerList: mustQuery<HTMLElement>(shell, '#unit-picker-list'),
       actionBar,
       sessionBar: mustQuery<HTMLElement>(shell, '#session-bar'),
       rulesVersion: mustQuery<HTMLElement>(shell, '[data-field="rules-version"]'),
@@ -220,6 +258,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     lastCommand: null,
     commandCount: 0,
     lastFeedback: null,
+    picker: null,
   };
 
   const zoneNames = new Map(content.map.zones.map((zone) => [zone.id, zone.name]));
@@ -227,12 +266,30 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
   const ticksPerSecond = content.rules.ticksPerSecond;
   const { elements, actionButtons } = buildShell(root);
   let lastBoardSignature = '';
+  let lastPickerKey = '';
 
   const board: Board = createBoard(content, {
     onToken: (entityIds) => handleToken(entityIds),
     onZone: (zoneId) => handleZone(zoneId),
   });
   elements.boardWrap.append(board.element);
+
+  for (const [action, button] of actionButtons) {
+    bindPress(button, () => handleAction(action));
+  }
+  bindPress(elements.clearSelection, () => handleAction('clear-selection'));
+  bindPress(
+    mustQuery<HTMLButtonElement>(elements.pauseBanner, '[data-action="resume-from-banner"]'),
+    () => handleAction('resume-from-banner'),
+  );
+  bindPress(
+    mustQuery<HTMLButtonElement>(elements.unitPicker, '[data-action="close-unit-picker"]'),
+    () => handleAction('close-unit-picker'),
+  );
+  bindPress(
+    mustQuery<HTMLButtonElement>(elements.unitPicker, '[data-action="select-picker-all"]'),
+    () => handleAction('select-picker-all'),
+  );
 
   for (const unit of content.units.units) {
     const button = document.createElement('button');
@@ -246,6 +303,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     cost.className = 'prod-cost';
     cost.textContent = `補給 ${unit.cost}`;
     button.append(name, cost);
+    bindPress(button, () => handleProduce(unit.id));
     elements.productionOptions.append(button);
   }
 
@@ -262,6 +320,28 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     for (const id of [...state.selected]) {
       if (!ownIds.has(id)) state.selected.delete(id);
     }
+    if (state.picker) {
+      const alive = state.picker.filter((id) => ownIds.has(id));
+      state.picker = alive.length > 0 ? alive : null;
+    }
+  }
+
+  function orderLabel(order: 'idle' | 'hold' | 'move' | 'retreat'): string {
+    switch (order) {
+      case 'idle':
+        return '待命';
+      case 'hold':
+        return '固守';
+      case 'move':
+        return '移動中';
+      case 'retreat':
+        return '撤回中';
+    }
+  }
+
+  function unitOptionLabel(unit: PlayerView<PlayerSide>['ownUnits'][number]): string {
+    const hp = unit.maxHpTenths > 0 ? Math.round((unit.hpTenths / unit.maxHpTenths) * 100) : 0;
+    return `${unitName(unit.unitType)} #${unit.entityId} · HP ${hp}% · ${orderLabel(unit.order)}`;
   }
 
   function cooldownLabel(remainingTicks: number): string {
@@ -338,12 +418,43 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
   function handleToken(entityIds: readonly EntityId<PlayerSide>[]): void {
     const view = session.getView();
     if (view.outcome) return;
-    const allSelected = entityIds.every((id) => state.selected.has(id));
-    for (const id of entityIds) {
-      if (allSelected) state.selected.delete(id);
-      else state.selected.add(id);
+
+    if (entityIds.length > 1) {
+      // 同區同兵種可能有多個單位；先整組選取，同時展開名單讓玩家逐一調整。
+      state.picker = [...entityIds];
+      state.selected = new Set(entityIds);
+      const first = view.ownUnits.find((unit) => unit.entityId === entityIds[0]);
+      state.notice = first
+        ? `已選取 ${zoneName(first.zone)} 的 ${entityIds.length} 個單位；可用下方單位列分開選取。`
+        : '已選取單位；可用下方單位列分開選取。';
+      render();
+      return;
     }
-    state.notice = allSelected ? '已取消選取。' : `已選取 ${state.selected.size} 個單位。`;
+
+    const id = entityIds[0];
+    if (id === undefined) return;
+    if (state.selected.size === 1 && state.selected.has(id)) {
+      state.selected.clear();
+      state.notice = '已取消選取。';
+    } else {
+      state.selected = new Set([id]);
+      const unit = view.ownUnits.find((entry) => entry.entityId === id);
+      state.notice = `已選取 ${unit ? unitName(unit.unitType) : '單位'} #${id}。`;
+    }
+    render();
+  }
+
+  function handlePickerUnit(entityId: EntityId<PlayerSide>): void {
+    const view = session.getView();
+    if (view.outcome) return;
+    if (state.selected.size === 1 && state.selected.has(entityId)) {
+      state.selected.clear();
+      state.notice = '已取消選取。';
+    } else {
+      state.selected = new Set([entityId]);
+      const unit = view.ownUnits.find((entry) => entry.entityId === entityId);
+      state.notice = `已選取 ${unit ? unitName(unit.unitType) : '單位'} #${entityId}。`;
+    }
     render();
   }
 
@@ -353,6 +464,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
 
     if (state.targeting === 'scan') {
       state.targeting = 'none';
+      state.picker = null;
       submit(scanBody(zoneId), `已送出掃描：${zoneName(zoneId)}。`);
       return;
     }
@@ -364,6 +476,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
         return;
       }
       state.targeting = 'none';
+      state.picker = null;
       submit(decoyBody(zoneId), `已送出假接觸：${zoneName(zoneId)}。`);
       return;
     }
@@ -376,11 +489,13 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
         ownInZone.every((unit) => state.selected.has(unit.entityId));
       if (sameSelection) {
         state.selected.clear();
+        state.picker = null;
         state.notice = `已取消選取 ${zoneName(zoneId)} 的單位。`;
         render();
         return;
       }
       const count = state.selected.size;
+      state.picker = null;
       submit(
         moveBody([...state.selected], zoneId),
         `已送出移動：${count} 個單位 → ${zoneName(zoneId)}。`,
@@ -394,6 +509,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
       return;
     }
 
+    state.picker = null;
     state.selected = new Set(ownInZone.map((unit) => unit.entityId));
     state.notice = `已選取 ${zoneName(zoneId)} 的 ${ownInZone.length} 個單位。`;
     render();
@@ -403,6 +519,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     const view = session.getView();
     if (view.outcome) return;
     state.productionOpen = false;
+    state.picker = null;
     submit(produceBody(unitType), `已送出 ${unitName(unitType)} 生產。`);
   }
 
@@ -415,19 +532,34 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
         state.selected.clear();
         state.targeting = 'none';
         state.productionOpen = false;
+        state.picker = null;
         state.notice = '已取消選取與目標。';
+        render();
+        return;
+      case 'close-unit-picker':
+        state.picker = null;
+        state.notice = '已關閉單位選擇。';
+        render();
+        return;
+      case 'select-picker-all':
+        if (!state.picker) return;
+        state.selected = new Set(state.picker);
+        state.notice = `已選取 ${state.selected.size} 個單位。`;
         render();
         return;
       case 'hold':
         if (state.selected.size === 0) return;
+        state.picker = null;
         submit(holdBody([...state.selected]), `已送出固守：${state.selected.size} 個單位。`);
         return;
       case 'retreat':
         if (state.selected.size === 0) return;
+        state.picker = null;
         submit(retreatBody([...state.selected]), `已送出撤回：${state.selected.size} 個單位。`);
         return;
       case 'scan':
         state.productionOpen = false;
+        state.picker = null;
         state.targeting = state.targeting === 'scan' ? 'none' : 'scan';
         state.notice =
           state.targeting === 'scan'
@@ -437,6 +569,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
         return;
       case 'decoy':
         state.productionOpen = false;
+        state.picker = null;
         state.targeting = state.targeting === 'decoy' ? 'none' : 'decoy';
         state.notice =
           state.targeting === 'decoy'
@@ -446,6 +579,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
         return;
       case 'produce':
         state.targeting = 'none';
+        state.picker = null;
         state.productionOpen = !state.productionOpen;
         state.notice = state.productionOpen ? '選擇要生產的兵種。' : '已關閉生產面板。';
         render();
@@ -480,23 +614,27 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     render();
   }
 
-  function onVisibilityChange(): void {
+  function pauseForBackground(notice: string): void {
     if (!document.hidden) return;
     const view = session.getView();
     if (view.outcome || session.isPaused()) return;
     state.pauseReason = 'background';
-    state.notice = '頁面切到背景，已自動暫停。';
+    state.notice = notice;
     session.control({ kind: 'pause' });
     render();
   }
 
-  function downloadEvents(view: PlayerView<PlayerSide>): void {
-    const payload = buildEventExport(view, session.getEvents(), session.seed);
+  function onVisibilityChange(): void {
+    pauseForBackground('頁面切到背景，已自動暫停。');
+  }
+
+  function downloadEvents(result: MatchResult): void {
+    const payload = buildEventExport(result.view, result.events, session.seed);
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `frontline-signal-events-${view.tick}.json`;
+    anchor.download = `frontline-signal-events-${result.view.tick}.json`;
     document.body.append(anchor);
     anchor.click();
     anchor.remove();
@@ -562,7 +700,9 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
         ? '掃描：點選要掃描的區。'
         : state.targeting === 'decoy'
           ? '假接觸：只可放在曾見過的區。'
-          : '';
+          : state.picker
+            ? '從單位名單選擇，再點目標區。'
+            : '';
     const text = outcome
       ? '對局結束。'
       : [state.notice, modeText, baseText].filter(Boolean).join(' ｜ ');
@@ -583,7 +723,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     elements.status.setAttribute('data-last-feedback-reason', state.lastFeedback?.reason ?? '');
     elements.clearSelection.hidden =
       outcome !== null ||
-      (selectedCount === 0 && state.targeting === 'none' && !state.productionOpen);
+      (selectedCount === 0 && state.targeting === 'none' && !state.productionOpen && !state.picker);
 
     elements.pauseBanner.hidden = !paused || outcome !== null;
     elements.pauseReason.textContent =
@@ -594,6 +734,60 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     elements.production.hidden = outcome !== null || !state.productionOpen;
     elements.productionMeta.textContent = `佇列 ${view.productionQueue.length}/${content.rules.productionQueueLimit} · 補給 ${view.supply}`;
     elements.sessionBar.hidden = outcome !== null;
+
+    const intel = collectIntelMarkers(view, content);
+    elements.intelPanel.hidden = outcome !== null || intel.length === 0;
+    elements.intelCount.textContent = `${intel.length} 筆`;
+    elements.intelList.replaceChildren();
+    for (const entry of intel) {
+      const item = document.createElement('li');
+      item.className = `intel-entry intel-${entry.kind}`;
+      item.setAttribute('data-intel-entry', entry.key);
+      item.setAttribute('data-intel-kind', entry.kind);
+      item.setAttribute('data-zone-id', entry.zone);
+      item.textContent = entry.label;
+      elements.intelList.append(item);
+    }
+
+    const pickerUnits = state.picker
+      ? state.picker
+          .map((id) => view.ownUnits.find((unit) => unit.entityId === id))
+          .filter((unit): unit is PlayerView<PlayerSide>['ownUnits'][number] => unit !== undefined)
+      : [];
+    elements.unitPicker.hidden = outcome !== null || pickerUnits.length === 0;
+    elements.status.setAttribute('data-picker-count', String(pickerUnits.length));
+    if (pickerUnits.length === 0) {
+      elements.unitPickerList.replaceChildren();
+      lastPickerKey = '';
+    } else {
+      const first = pickerUnits[0];
+      elements.unitPickerTitle.textContent = `選擇單位 · ${first ? zoneName(first.zone) : ''}`;
+      const key = `${pickerUnits.map((unit) => unit.entityId).join(',')}|${[...state.selected]
+        .sort((left, right) => left - right)
+        .join(',')}`;
+      if (key !== lastPickerKey) {
+        lastPickerKey = key;
+        elements.unitPickerList.replaceChildren();
+        for (const unit of pickerUnits) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'unit-option';
+          button.setAttribute('data-unit-id', String(unit.entityId));
+          button.setAttribute('data-selected', String(state.selected.has(unit.entityId)));
+          button.textContent = unitOptionLabel(unit);
+          bindPress(button, () => handlePickerUnit(unit.entityId));
+          elements.unitPickerList.append(button);
+        }
+      } else {
+        for (const [index, unit] of pickerUnits.entries()) {
+          const button = elements.unitPickerList.children[index];
+          if (button instanceof HTMLButtonElement) {
+            button.setAttribute('data-selected', String(state.selected.has(unit.entityId)));
+            button.textContent = unitOptionLabel(unit);
+          }
+        }
+      }
+    }
 
     const signature = boardSignature(view);
     if (signature !== lastBoardSignature) {
@@ -619,16 +813,17 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     const decoyButton = actionButtons.get('decoy');
     if (decoyButton) decoyButton.setAttribute('data-active', String(state.targeting === 'decoy'));
 
-    if (outcome) {
+    const result = outcome ? session.getMatchResult() : null;
+    if (result) {
       renderSettlement(
         elements.settlement,
         content,
         {
-          view,
-          stats: session.getStats(),
-          events: session.getEvents(),
+          view: result.view,
+          stats: result.stats,
+          events: result.events,
         },
-        () => downloadEvents(view),
+        () => downloadEvents(result),
       );
     } else {
       elements.settlement.hidden = true;
@@ -656,31 +851,12 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     else render();
   });
 
-  elements.shell.addEventListener('pointerup', (event) => {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    const button = target.closest<HTMLButtonElement>('button[data-action]');
-    if (!button) return;
-    const action = button.getAttribute('data-action');
-    if (!action || action === 'download-events' || button.disabled) return;
-    if (button.closest('#settlement')) return;
-    handleAction(action);
-  });
-
-  elements.productionOptions.addEventListener('pointerup', (event) => {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    const button = target.closest<HTMLButtonElement>('[data-produce-unit]');
-    const unitType = button?.getAttribute('data-produce-unit');
-    if (!unitType) return;
-    handleProduce(unitType);
-  });
-
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   return {
     start(): void {
       session.start();
+      pauseForBackground('頁面在背景，已自動暫停。');
       render();
     },
     destroy(): void {

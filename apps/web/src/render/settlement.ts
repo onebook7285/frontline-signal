@@ -2,6 +2,7 @@ import type { ContentBundle } from '@frontline-signal/content';
 import type { GameEvent, MatchStats, PlayerView } from '@frontline-signal/sim';
 import { formatClock } from '../format';
 import type { PlayerSide } from '../game/types';
+import { bindPress } from '../press';
 
 const REASON_LABELS: Record<string, string> = {
   hqDestroyed: 'HQ 被擊破',
@@ -164,10 +165,7 @@ export function renderSettlement(
   const download = element('button', 'primary-action', '下載事件紀錄（JSON）');
   download.type = 'button';
   download.setAttribute('data-action', 'download-events');
-  download.addEventListener('pointerup', (event) => {
-    event.preventDefault();
-    onDownload();
-  });
+  bindPress(download, onDownload);
   exportSection.append(download);
   card.append(exportSection);
 

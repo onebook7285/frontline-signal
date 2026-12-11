@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // @ts-check
-/* global document, getComputedStyle */
+/* global document, getComputedStyle, HTMLButtonElement, PointerEvent */
 // CP1-06：以 headless Chromium 對 packages/sim 的真資料 GameLoop＋B 方 AI 跑完整灰盒 smoke。
 // 流程：開局 → 生產 → 下令 → 暫停／繼續 → 打完一局 → 結算 → 下載事件 JSON → 分析腳本解析。
 
@@ -133,10 +133,15 @@ async function commandCount(page) {
 }
 
 /** @param {Page} page */
+async function selectedCount(page) {
+  return Number(await page.locator('#status').getAttribute('data-selected-count'));
+}
+
+/** @param {Page} page */
 async function waitForSelection(page) {
   const deadline = Date.now() + 3000;
   while (Date.now() < deadline) {
-    const value = Number(await page.locator('#status').getAttribute('data-selected-count'));
+    const value = await selectedCount(page);
     if (value > 0) return value;
     await page.waitForTimeout(25);
   }
@@ -215,41 +220,140 @@ async function runScenario(browser, baseUrl, scenario) {
   assert.equal(await page.locator('[data-token="own"]').count(), 0);
   const initialTargets = await assertTouchTargets(page, `${scenario.name} 開局`);
 
-  // 開局沒有單位；先生產步兵，等 packages/sim 真的把它生出來。
-  await tap(page, '[data-action="produce"]', scenario.hasTouch);
-  assert.ok(await page.locator('#production').isVisible());
-  await assertTouchTargets(page, `${scenario.name} 生產面板`);
-  await tap(page, '[data-produce-unit="infantry"]', scenario.hasTouch);
-  await waitForDataset(page, '#status', 'lastCommand', 'produce');
-  assert.equal(await commandCount(page), 1, `${scenario.name}：produce 指令沒有送出`);
-  await waitForDataset(page, '#status', 'lastFeedbackCommand', 'produce', 3000);
+  // P2：從按鈕外拖入放開，不能觸發按鈕。
+  const produceButton = page.locator('[data-action="produce"]');
+  const produceBox = await produceButton.boundingBox();
+  const boardBox = await page.locator('.board').boundingBox();
+  assert.ok(produceBox, `${scenario.name}：生產按鈕沒有 bounding box`);
+  assert.ok(boardBox, `${scenario.name}：棋盤沒有 bounding box`);
+  await page.mouse.move(boardBox.x + 40, boardBox.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(produceBox.x + produceBox.width / 2, produceBox.y + produceBox.height / 2, {
+    steps: 8,
+  });
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  assert.equal(await commandCount(page), 0, `${scenario.name}：拖入按鈕誤觸指令`);
   assert.equal(
-    await page.locator('#status').getAttribute('data-last-feedback'),
-    'accepted',
-    `${scenario.name}：produce 沒有被模擬核心接受`,
+    await page.locator('#production').isVisible(),
+    false,
+    `${scenario.name}：拖入按鈕開啟了生產面板`,
   );
 
-  const ownToken = page.locator('[data-token="own"]').first();
-  await page.waitForSelector('[data-token="own"]', { timeout: 20000 });
-  const tokenZone = await ownToken.getAttribute('data-zone-id');
-  assert.ok(tokenZone, `${scenario.name}：我方單位沒有所在區`);
-  assert.equal(await page.locator('[data-token="own"]').count(), 1);
+  // 反向：從按鈕內按下、拖出後放開，也不能觸發。
+  const pauseDragButton = page.locator('[data-action="pause"]');
+  const pauseDragBox = await pauseDragButton.boundingBox();
+  assert.ok(pauseDragBox, `${scenario.name}：暫停按鈕沒有 bounding box`);
+  await page.mouse.move(
+    pauseDragBox.x + pauseDragBox.width / 2,
+    pauseDragBox.y + pauseDragBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(boardBox.x + 40, boardBox.y + 40, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  assert.equal(
+    await page.locator('.app-shell').getAttribute('data-session-state'),
+    'running',
+    `${scenario.name}：拖出按鈕誤觸了暫停`,
+  );
 
-  await tapLocator(page, ownToken, scenario.hasTouch);
-  const selectedUnits = await waitForSelection(page);
-  assert.ok(selectedUnits > 0, `${scenario.name}：點選棋子後沒有選取單位`);
-  await assertTouchTargets(page, `${scenario.name} 選取後`);
+  // 觸控取消：pointercancel 後同一個 pointerup 不能觸發。
+  await page.evaluate(() => {
+    const button = document.querySelector('[data-action="pause"]');
+    if (!(button instanceof HTMLButtonElement)) throw new Error('找不到暫停按鈕');
+    const init = { bubbles: true, pointerId: 42, pointerType: 'touch' };
+    button.dispatchEvent(new PointerEvent('pointerdown', init));
+    button.dispatchEvent(new PointerEvent('pointercancel', init));
+    button.dispatchEvent(new PointerEvent('pointerup', init));
+  });
+  await page.waitForTimeout(100);
+  assert.equal(
+    await page.locator('.app-shell').getAttribute('data-session-state'),
+    'running',
+    `${scenario.name}：pointercancel 後仍誤觸暫停`,
+  );
+
+  // 開局沒有單位；先生產兩個步兵，驗證同區同兵種可分別選取。
+  for (const expectedCount of [1, 2]) {
+    await tap(page, '[data-action="produce"]', scenario.hasTouch);
+    assert.ok(await page.locator('#production').isVisible());
+    if (expectedCount === 1) {
+      await assertTouchTargets(page, `${scenario.name} 生產面板`);
+      // 從生產選項外拖入放開，也不能下令。
+      const infantryOption = page.locator('[data-produce-unit="infantry"]');
+      const infantryBox = await infantryOption.boundingBox();
+      assert.ok(infantryBox, `${scenario.name}：步兵選項沒有 bounding box`);
+      await page.mouse.move(boardBox.x + 40, boardBox.y + 40);
+      await page.mouse.down();
+      await page.mouse.move(
+        infantryBox.x + infantryBox.width / 2,
+        infantryBox.y + infantryBox.height / 2,
+        { steps: 8 },
+      );
+      await page.mouse.up();
+      await page.waitForTimeout(100);
+      assert.equal(await commandCount(page), 0, `${scenario.name}：拖入生產選項誤觸生產`);
+      assert.ok(await page.locator('#production').isVisible());
+    }
+    await tap(page, '[data-produce-unit="infantry"]', scenario.hasTouch);
+    await waitForDataset(page, '#status', 'lastCommand', 'produce');
+    assert.equal(
+      await commandCount(page),
+      expectedCount,
+      `${scenario.name}：第 ${expectedCount} 個 produce 指令沒有送出`,
+    );
+    await waitForDataset(page, '#status', 'lastFeedbackCommand', 'produce', 3000);
+    assert.equal(
+      await page.locator('#status').getAttribute('data-last-feedback'),
+      'accepted',
+      `${scenario.name}：produce 沒有被模擬核心接受`,
+    );
+  }
+
+  await page.waitForSelector('[data-token="own"][data-count="2"]', { timeout: 20000 });
+  const ownToken = page.locator('[data-token="own"]').first();
+  const tokenZone = await ownToken.getAttribute('data-zone-id');
+  const entityIds = ((await ownToken.getAttribute('data-entity-ids')) ?? '')
+    .split(',')
+    .filter(Boolean);
+  assert.ok(tokenZone, `${scenario.name}：我方單位沒有所在區`);
+  assert.equal(entityIds.length, 2, `${scenario.name}：同區同兵種沒有兩個單位`);
 
   const zones = page.locator('.zone[data-zone-id]');
   let targetIndex = -1;
+  let secondTargetIndex = -1;
   for (let index = 0; index < EXPECTED_ZONES; index += 1) {
     const zoneId = await zones.nth(index).getAttribute('data-zone-id');
-    if (zoneId !== tokenZone) {
+    if (zoneId !== tokenZone && targetIndex < 0) {
       targetIndex = index;
+    } else if (zoneId !== tokenZone && index !== targetIndex) {
+      secondTargetIndex = index;
       break;
     }
   }
-  assert.ok(targetIndex >= 0, `${scenario.name}：找不到可移動的目標區`);
+  assert.ok(targetIndex >= 0, `${scenario.name}：找不到第一個目標區`);
+  assert.ok(secondTargetIndex >= 0, `${scenario.name}：找不到第二個目標區`);
+  const firstTargetZone = await zones.nth(targetIndex).getAttribute('data-zone-id');
+  const secondTargetZone = await zones.nth(secondTargetIndex).getAttribute('data-zone-id');
+  assert.ok(firstTargetZone && secondTargetZone);
+
+  // 點群組棋子 → 單位名單；逐一選取並派往不同區。
+  await tapLocator(page, ownToken, scenario.hasTouch);
+  await page.waitForSelector('#unit-picker:not([hidden])');
+  await assertTouchTargets(page, `${scenario.name} 單位名單`);
+  assert.equal(await page.locator('#unit-picker [data-unit-id]').count(), 2);
+  assert.equal(await selectedCount(page), entityIds.length);
+  await mkdir(outputDir, { recursive: true });
+  await page.screenshot({
+    path: join(outputDir, `cp1-06-${scenario.name}-picker.png`),
+    fullPage: true,
+  });
+
+  await tap(page, `#unit-picker [data-unit-id="${entityIds[0]}"]`, scenario.hasTouch);
+  await waitForSelection(page);
+  assert.equal(await selectedCount(page), 1);
+  await assertTouchTargets(page, `${scenario.name} 選取後`);
 
   // 拖曳／捲動不應被當成點擊（避免觸控滑動時誤下 move）
   const zoneBox = await zones.nth(targetIndex).boundingBox();
@@ -259,43 +363,61 @@ async function runScenario(browser, baseUrl, scenario) {
   await page.mouse.move(zoneBox.x + 80, zoneBox.y + 40, { steps: 6 });
   await page.mouse.up();
   await page.waitForTimeout(100);
-  assert.equal(await commandCount(page), 1, `${scenario.name}：拖曳被誤判為下令`);
+  assert.equal(await commandCount(page), 2, `${scenario.name}：拖曳被誤判為下令`);
   assert.equal(
     Number(await page.locator('#status').getAttribute('data-selected-count')),
-    selectedUnits,
+    1,
     `${scenario.name}：拖曳改變了選取`,
   );
 
-  // 移動、固守、撤回、掃描、假接觸
   await tapLocator(page, zones.nth(targetIndex), scenario.hasTouch, {
     position: { x: 8, y: 8 },
   });
   await waitForDataset(page, '#status', 'lastCommand', 'move');
-  assert.equal(await commandCount(page), 2, `${scenario.name}：move 指令沒有送出`);
+  assert.equal(await commandCount(page), 3, `${scenario.name}：第一個 move 指令沒有送出`);
   await waitForDataset(page, '#status', 'lastFeedbackCommand', 'move', 3000);
   assert.equal(
     await page.locator('#status').getAttribute('data-last-feedback'),
     'accepted',
-    `${scenario.name}：move 沒有被模擬核心接受`,
+    `${scenario.name}：第一個 move 沒有被模擬核心接受`,
   );
-  await waitForDataset(page, '[data-token="own"]', 'moving', 'true', 3000);
+  await page.waitForSelector('[data-token="own"][data-moving="true"]', { timeout: 3000 });
+
+  // 第二個同兵種單位：若第一個還在同區，從名單單獨選取；若已離開，點單一棋子即可。
+  const zoneToken = page.locator(`.zone[data-zone-id="${tokenZone}"] [data-token="own"]`).first();
+  await tapLocator(page, zoneToken, scenario.hasTouch);
+  if (await page.locator('#unit-picker').isVisible()) {
+    await tap(page, `#unit-picker [data-unit-id="${entityIds[1]}"]`, scenario.hasTouch);
+  }
+  await waitForSelection(page);
+  assert.equal(await selectedCount(page), 1);
+  await tapLocator(page, zones.nth(secondTargetIndex), scenario.hasTouch, {
+    position: { x: 8, y: 8 },
+  });
+  await waitForDataset(page, '#status', 'lastCommand', 'move');
+  assert.equal(await commandCount(page), 4, `${scenario.name}：第二個 move 指令沒有送出`);
+  await waitForDataset(page, '#status', 'lastFeedbackCommand', 'move', 3000);
+  assert.equal(
+    await page.locator('#status').getAttribute('data-last-feedback'),
+    'accepted',
+    `${scenario.name}：第二個 move 沒有被模擬核心接受`,
+  );
 
   await tap(page, '[data-action="hold"]', scenario.hasTouch);
   await waitForDataset(page, '#status', 'lastCommand', 'hold');
-  assert.equal(await commandCount(page), 3, `${scenario.name}：hold 指令沒有送出`);
+  assert.equal(await commandCount(page), 5, `${scenario.name}：hold 指令沒有送出`);
   await waitForDataset(page, '#status', 'lastFeedbackCommand', 'hold', 3000);
-  await waitForDataset(page, '[data-token="own"]', 'moving', 'false', 3000);
 
   await tap(page, '[data-action="retreat"]', scenario.hasTouch);
   await waitForDataset(page, '#status', 'lastCommand', 'retreat');
-  assert.equal(await commandCount(page), 4, `${scenario.name}：retreat 指令沒有送出`);
+  assert.equal(await commandCount(page), 6, `${scenario.name}：retreat 指令沒有送出`);
   await waitForDataset(page, '#status', 'lastFeedbackCommand', 'retreat', 3000);
 
   await tap(page, '[data-action="scan"]', scenario.hasTouch);
   await waitForDataset(page, '#status', 'targeting', 'scan');
   await tapLocator(page, zones.nth(1), scenario.hasTouch, { position: { x: 8, y: 8 } });
   await waitForDataset(page, '#status', 'lastCommand', 'scan');
-  assert.equal(await commandCount(page), 5, `${scenario.name}：scan 指令沒有送出`);
+  assert.equal(await commandCount(page), 7, `${scenario.name}：scan 指令沒有送出`);
   await waitForDataset(page, '#status', 'lastFeedbackCommand', 'scan', 3000);
 
   await tap(page, '[data-action="decoy"]', scenario.hasTouch);
@@ -304,8 +426,36 @@ async function runScenario(browser, baseUrl, scenario) {
   assert.ok((await seenZone.count()) > 0, `${scenario.name}：沒有可放誘餌的曾見區`);
   await tapLocator(page, seenZone, scenario.hasTouch, { position: { x: 8, y: 8 } });
   await waitForDataset(page, '#status', 'lastCommand', 'decoy');
-  assert.equal(await commandCount(page), 6, `${scenario.name}：decoy 指令沒有送出`);
+  assert.equal(await commandCount(page), 8, `${scenario.name}：decoy 指令沒有送出`);
   await waitForDataset(page, '#status', 'lastFeedbackCommand', 'decoy', 3000);
+
+  // 情報列表必須列出計數中的每一筆，不能因同區過多而消失。
+  const intelEntries = await page.locator('#intel-list [data-intel-entry]').count();
+  const intelCount = Number.parseInt(
+    (await page.locator('[data-field="intel-count"]').textContent()) ?? '0',
+    10,
+  );
+  assert.equal(intelEntries, intelCount, `${scenario.name}：情報列表筆數與計數不一致`);
+  if (intelCount > 0) {
+    assert.ok(await page.locator('#intel-panel').isVisible());
+  }
+
+  // 從暫停按鈕外拖入放開，不能觸發暫停。
+  const pauseButton = page.locator('[data-action="pause"]');
+  const pauseBox = await pauseButton.boundingBox();
+  assert.ok(pauseBox, `${scenario.name}：暫停按鈕沒有 bounding box`);
+  await page.mouse.move(boardBox.x + 60, boardBox.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(pauseBox.x + pauseBox.width / 2, pauseBox.y + pauseBox.height / 2, {
+    steps: 8,
+  });
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  assert.equal(
+    await page.locator('.app-shell').getAttribute('data-session-state'),
+    'running',
+    `${scenario.name}：拖入暫停按鈕誤觸暫停`,
+  );
 
   // 暫停：tick 凍結；暫停中送出的指令在恢復後由模擬核心接受。
   await tap(page, '[data-action="pause"]', scenario.hasTouch);
@@ -325,7 +475,7 @@ async function runScenario(browser, baseUrl, scenario) {
     await page.locator('#status').getAttribute('data-last-command-tick'),
   );
   assert.equal(pausedCommandTick, pausedTick + 1, `${scenario.name}：暫停中的指令 tick 不正確`);
-  assert.equal(await commandCount(page), 7, `${scenario.name}：暫停中的指令沒有送出`);
+  assert.equal(await commandCount(page), 9, `${scenario.name}：暫停中的指令沒有送出`);
 
   await tap(page, '[data-action="pause"]', scenario.hasTouch);
   await waitForDataset(page, '.app-shell', 'sessionState', 'running');
@@ -382,7 +532,7 @@ async function runScenario(browser, baseUrl, scenario) {
   const download = await downloadPromise;
   const downloadPath = await download.path();
   assert.ok(downloadPath, `${scenario.name}：下載沒有取得檔案`);
-  /** @type {{ rulesVersion: string, viewSide: string, outcome: { winner: string | null } | null, events: { kind: string, payload: { side?: string } }[] }} */
+  /** @type {{ rulesVersion: string, viewSide: string, outcome: { winner: string | null } | null, events: { kind: string, payload: { side?: string, command?: { kind?: string, payload?: { entityIds?: number[], zone?: string } } } }[] }} */
   const payload = JSON.parse(await readFile(downloadPath, 'utf8'));
   assert.equal(payload.rulesVersion, RULES_VERSION);
   assert.equal(payload.viewSide, 'A');
@@ -395,6 +545,28 @@ async function runScenario(browser, baseUrl, scenario) {
   assert.ok(
     payload.events.some((event) => event.kind === 'unitSpawned' && event.payload.side === 'B'),
     `${scenario.name}：事件 JSON 沒有 B 方單位`,
+  );
+
+  // 同區同兵種的兩個單位必須各自被選取、派往不同區。
+  const playerMoves = payload.events
+    .filter(
+      (event) =>
+        event.kind === 'commandAccepted' &&
+        event.payload.side === 'A' &&
+        event.payload.command?.kind === 'move',
+    )
+    .map((event) => ({
+      entityIds: event.payload.command?.payload?.entityIds ?? [],
+      zone: event.payload.command?.payload?.zone ?? '',
+    }));
+  assert.ok(playerMoves.length >= 2, `${scenario.name}：玩家 move 指令不足兩筆`);
+  assert.equal(playerMoves[0]?.entityIds.length, 1);
+  assert.equal(playerMoves[1]?.entityIds.length, 1);
+  assert.notEqual(playerMoves[0]?.entityIds[0], playerMoves[1]?.entityIds[0]);
+  assert.notEqual(playerMoves[0]?.zone, playerMoves[1]?.zone);
+  assert.deepEqual(
+    new Set(playerMoves.slice(0, 2).map((move) => move.zone)),
+    new Set([firstTargetZone, secondTargetZone]),
   );
 
   const parsed = parseEventLog(payload);
@@ -416,9 +588,50 @@ async function runScenario(browser, baseUrl, scenario) {
   return { initialTargets, outcome: payload.outcome?.winner ?? 'draw' };
 }
 
+/**
+ * 頁面一開就在背景時，app 必須直接進背景暫停；恢復後 tick 才能推進。
+ * @param {Browser} browser
+ * @param {string} baseUrl
+ */
+async function runInitialHiddenScenario(browser, baseUrl) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+  });
+  await page.goto(`${baseUrl}?speed=${SPEED}`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.board');
+  await waitForDataset(page, '.app-shell', 'sessionState', 'paused');
+  assert.equal(await page.locator('.app-shell').getAttribute('data-pause-reason'), 'background');
+  const tickBefore = Number(await page.locator('[data-field="tick"]').textContent());
+  await page.waitForTimeout(400);
+  assert.equal(
+    Number(await page.locator('[data-field="tick"]').textContent()),
+    tickBefore,
+    '初始背景暫停時 tick 仍在推進',
+  );
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await tap(page, '[data-action="resume-from-banner"]', false);
+  await waitForDataset(page, '.app-shell', 'sessionState', 'running');
+  await page.waitForTimeout(300);
+  assert.ok(
+    Number(await page.locator('[data-field="tick"]').textContent()) > tickBefore,
+    '初始背景恢復後 tick 沒有推進',
+  );
+  await context.close();
+}
+
 async function main() {
   console.log('test:e2e：建置 web，啟動 headless Chromium（真資料 GameLoop＋AI）。');
-  execFileSync('npm', ['run', 'build'], { cwd: rootDir, stdio: 'inherit' });
+  // e2e 需要 ?speed= 加速完整對局；正式建置（含 Pages）會忽略這個參數。
+  execFileSync('npm', ['run', 'build'], {
+    cwd: rootDir,
+    stdio: 'inherit',
+    env: { ...process.env, VITE_E2E: '1' },
+  });
 
   const { server, url } = await serveDist();
   const browser = await chromium.launch({ headless: true });
@@ -444,6 +657,8 @@ async function main() {
         `test:e2e：${scenario.name} 通過（開局觸控目標 ${result.initialTargets}；結果 ${result.outcome}；截圖在 test-results/）。`,
       );
     }
+    await runInitialHiddenScenario(browser, url);
+    console.log('test:e2e：初始背景暫停通過。');
     console.log(
       `test:e2e：全部通過（${EXPECTED_ZONES} 區；真資料＋AI 開局→下令→暫停→繼續→結算→下載）。`,
     );

@@ -9,6 +9,7 @@ import type {
 } from '@frontline-signal/sim';
 import { lastKnownOpacity, lastKnownRemainingSeconds, ticksToSeconds } from '../format';
 import type { PlayerSide } from '../game/types';
+import { INTEL_OVERFLOW_WIDTH, intelPillWidth, layoutIntelPills } from './intel';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -130,6 +131,7 @@ function createToken(spec: TokenSpec): SVGGElement {
     group.setAttribute('data-entity-ids', spec.entityIds.join(','));
     group.setAttribute('data-touch-target', '');
     group.setAttribute('data-moving', String(spec.moving));
+    group.setAttribute('data-count', String(spec.count));
   }
   if (spec.selectedCount > 0) {
     group.classList.add(spec.selectedCount >= spec.count ? 'is-selected' : 'is-partial');
@@ -397,20 +399,33 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
       });
     }
 
-    let x = 8;
-    let rendered = 0;
-    for (const spec of specs) {
-      const pillWidth = Math.max(30, spec.label.length * 10 + 8);
-      if (x + pillWidth > ZONE_W - 8) break;
-      part.intelLayer.append(createIntelPill(spec, x, 24));
-      x += pillWidth + 4;
-      rendered += 1;
+    const layout = layoutIntelPills(
+      specs.map((spec) => intelPillWidth(spec.label)),
+      {
+        maxX: ZONE_W - 8,
+        overflowWidth: INTEL_OVERFLOW_WIDTH,
+      },
+    );
+    for (const placement of layout.pills) {
+      const spec = specs[placement.index];
+      if (spec) part.intelLayer.append(createIntelPill(spec, placement.x, 24));
     }
-    const hidden = specs.length - rendered;
-    if (hidden > 0 && x + 30 <= ZONE_W - 8) {
-      part.intelLayer.append(
-        createIntelPill({ kind: 'contact', label: `+${hidden}`, key: 'more' }, x, 24),
+    if (layout.overflow) {
+      const more = createIntelPill(
+        {
+          kind: 'contact',
+          label: `+${layout.overflow.hidden}`,
+          key: 'more',
+        },
+        layout.overflow.x,
+        24,
       );
+      more.setAttribute('data-intel-more', String(layout.overflow.hidden));
+      more.setAttribute(
+        'aria-label',
+        `還有 ${layout.overflow.hidden} 個情報標記，完整清單見下方情報列表`,
+      );
+      part.intelLayer.append(more);
     }
   }
 

@@ -10,6 +10,11 @@ function startSession(speed = 1): SimSession {
   return session;
 }
 
+function finishSession(): void {
+  // speed 60 → 3000 ticks；足夠讓 AI 打完一般局，終局後 timer 會自行停止。
+  vi.advanceTimersByTime(100 * 50);
+}
+
 describe('SimSession（真資料＋AI）', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -19,7 +24,7 @@ describe('SimSession（真資料＋AI）', () => {
     vi.useRealTimers();
   });
 
-  it('開局視圖由 buildPlayerView 產生，還沒有單位', () => {
+  it('開局視圖由 buildPlayerView 產生，還沒有單位或結算結果', () => {
     const session = startSession();
     const view = session.getView();
 
@@ -27,7 +32,7 @@ describe('SimSession（真資料＋AI）', () => {
     expect(view.supply).toBe(cp1Content.rules.startingSupply);
     expect(view.ownUnits).toEqual([]);
     expect(view.seenZones.length).toBeGreaterThan(0);
-    expect(session.getEvents()).toEqual([]);
+    expect(session.getMatchResult()).toBeNull();
     session.dispose();
   });
 
@@ -59,16 +64,18 @@ describe('SimSession（真資料＋AI）', () => {
   });
 
   it('B 方 AI 只靠自己的視圖就下令並生產', () => {
-    const session = startSession();
-    vi.advanceTimersByTime(6000);
+    const session = startSession(60);
+    finishSession();
 
-    const events = session.getEvents();
+    const result = session.getMatchResult();
+    expect(result).not.toBeNull();
+    if (!result) return;
     expect(
-      events.some((event) => event.kind === 'commandAccepted' && event.payload.side === 'B'),
+      result.events.some((event) => event.kind === 'commandAccepted' && event.payload.side === 'B'),
     ).toBe(true);
-    expect(events.some((event) => event.kind === 'unitSpawned' && event.payload.side === 'B')).toBe(
-      true,
-    );
+    expect(
+      result.events.some((event) => event.kind === 'unitSpawned' && event.payload.side === 'B'),
+    ).toBe(true);
     session.dispose();
   });
 
@@ -112,16 +119,21 @@ describe('SimSession（真資料＋AI）', () => {
     session.dispose();
   });
 
-  it('統計直接由完整事件流以 deriveMatchStats 推導', () => {
-    const session = startSession();
-    session.submit(produceBody('infantry'));
-    vi.advanceTimersByTime(5100);
+  it('終局後才提供完整結果，統計由 deriveMatchStats 推導', () => {
+    const session = startSession(60);
+    finishSession();
 
-    const stats = session.getStats();
-    expect(stats.sides.A.unitsSpawned['infantry']).toBe(1);
-    expect(stats.sides.A.kills['infantry']).toBeUndefined();
-    expect(stats.outcome).toBeNull();
-    expect(stats).toEqual(deriveMatchStats(session.getEvents()));
+    const result = session.getMatchResult();
+    expect(result).not.toBeNull();
+    if (!result) return;
+    expect(result.view.outcome).not.toBeNull();
+    expect(result.events.length).toBeGreaterThan(0);
+    expect(result.stats).toEqual(deriveMatchStats(result.events));
+    expect(result.stats.outcome).toMatchObject({
+      winner: result.view.outcome?.winner,
+      reason: result.view.outcome?.reason,
+      endedAtTick: result.view.outcome?.endedAtTick,
+    });
     session.dispose();
   });
 });

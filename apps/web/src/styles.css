@@ -348,6 +348,104 @@ body {
   fill: #ff9a9a;
 }
 
+.intel-panel,
+.unit-picker {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.intel-panel {
+  border-color: #51406b;
+}
+
+.intel-panel-head,
+.unit-picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.intel-panel-head h2,
+.unit-picker-head h2 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.intel-panel-head span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.intel-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.intel-entry {
+  padding: 6px 8px;
+  border-left: 3px solid var(--intel);
+  border-radius: 4px;
+  background: var(--panel-2);
+  font-size: 12px;
+}
+
+.intel-entry.intel-last-known {
+  border-left-color: #7d8ea3;
+  color: #c2cede;
+}
+
+.intel-entry.intel-decoy {
+  border-left-color: var(--intel);
+}
+
+.intel-entry.intel-scan {
+  border-left-color: var(--warn);
+}
+
+.unit-picker {
+  border-color: var(--own);
+}
+
+.unit-picker-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.unit-picker-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.unit-option {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.unit-option[data-selected='true'] {
+  border-color: var(--own);
+  background: #17324f;
+}
+
 .production-panel {
   padding: 10px;
   border: 1px solid #e0b84e;
@@ -583,6 +681,8 @@ body {
 .app-shell.is-finished .status,
 .app-shell.is-finished .pause-banner,
 .app-shell.is-finished .board-wrap,
+.app-shell.is-finished .intel-panel,
+.app-shell.is-finished .unit-picker,
 .app-shell.is-finished .production-panel,
 .app-shell.is-finished .action-bar,
 .app-shell.is-finished .session-bar {
