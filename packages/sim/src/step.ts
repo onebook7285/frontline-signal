@@ -318,7 +318,7 @@ class TickRunner {
     cause: UnitMovementState['cause'],
     order: UnitOrder,
   ): UnitState {
-    const route = this.index.pathsFrom(unit.unitType, unit.zone).get(destination);
+    const route = this.index.pathsFrom(unit.side, unit.unitType, unit.zone).get(destination);
     const path = route ? route.path.slice(1) : [];
     const next = path[0];
     if (next === undefined) return { ...unit, order: 'idle', movement: null };
@@ -329,7 +329,7 @@ class TickRunner {
     return { ...unit, order, movement: { path, arrivesAtTick, cause } };
   }
 
-  /** 移動時間最短的己方 HQ 或己方控制節點所在區；平手取區域 ID 較小者。 */
+  /** 移動時間最短的己方 HQ 或己方控制節點所在區；平手取己方視角區域 ID 較小者（§4）。 */
   private retreatTarget(unit: UnitState): ZoneId | null {
     const candidates = new Set<ZoneId>();
     for (const structure of this.structures) {
@@ -339,7 +339,7 @@ class TickRunner {
       }
     }
     for (const node of this.nodes) if (node.owner === unit.side) candidates.add(node.zone);
-    const paths = this.index.pathsFrom(unit.unitType, unit.zone);
+    const paths = this.index.pathsFrom(unit.side, unit.unitType, unit.zone);
     let best: { zone: ZoneId; cost: number } | null = null;
     for (const zone of candidates) {
       const route = paths.get(zone);
@@ -347,7 +347,11 @@ class TickRunner {
       if (
         best === null ||
         route.cost < best.cost ||
-        (route.cost === best.cost && compareStrings(zone, best.zone) < 0)
+        (route.cost === best.cost &&
+          compareStrings(
+            this.index.tieKey(unit.side, zone),
+            this.index.tieKey(unit.side, best.zone),
+          ) < 0)
       ) {
         best = { zone, cost: route.cost };
       }

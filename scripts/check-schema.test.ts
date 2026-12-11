@@ -28,11 +28,15 @@ describe('check:schema', () => {
     expect(summary).toContain('1 套內容有效');
   });
 
-  it('fixtures/content 至少 1 份有效、涵蓋 4 種錯誤的無效資料', () => {
+  it('fixtures/content 至少 1 份有效、涵蓋 8 種錯誤的無效資料', () => {
     expect(validFixtures.length).toBeGreaterThanOrEqual(1);
     expect(invalidFixtures.map((file) => basename(file, '.json')).sort()).toEqual(
       expect.arrayContaining([
+        'asymmetric-links',
+        'asymmetric-placement',
         'duplicate-id',
+        'invalid-mirror',
+        'missing-field',
         'missing-reference',
         'negative-value',
         'unknown-field',

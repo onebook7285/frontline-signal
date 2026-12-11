@@ -1,0 +1,435 @@
+{
+  "$schema": "../../../packages/content/schema/content.schema.json",
+  "rules": {
+    "schemaVersion": 1,
+    "rulesVersion": "cp1-greybox.1",
+    "ticksPerSecond": 10,
+    "maxMatchTicks": 7200,
+    "combatIntervalTicks": 10,
+    "startingSupply": 120,
+    "income": {
+      "intervalTicks": 100,
+      "base": 10,
+      "perControlledNode": 8
+    },
+    "populationCap": 30,
+    "productionQueueLimit": 3,
+    "nodeCaptureTicks": 100
+  },
+  "units": {
+    "schemaVersion": 1,
+    "rulesVersion": "cp1-greybox.1",
+    "units": [
+      {
+        "id": "infantry",
+        "name": "步兵",
+        "cost": 30,
+        "buildTicks": 50,
+        "population": 1,
+        "hpTenths": 1000,
+        "damagePerSecondTenths": 100,
+        "moveTimeMultiplier": {
+          "num": 5,
+          "den": 4
+        },
+        "vision": "sameZone",
+        "attackRange": "sameZone",
+        "counters": [
+          {
+            "targets": ["artillery"],
+            "multiplier": {
+              "num": 3,
+              "den": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "recon",
+        "name": "偵察",
+        "cost": 45,
+        "buildTicks": 60,
+        "population": 1,
+        "hpTenths": 600,
+        "damagePerSecondTenths": 50,
+        "moveTimeMultiplier": {
+          "num": 3,
+          "den": 4
+        },
+        "vision": "sameAndAdjacentZones",
+        "attackRange": "sameZone",
+        "counters": []
+      },
+      {
+        "id": "armor",
+        "name": "裝甲",
+        "cost": 70,
+        "buildTicks": 100,
+        "population": 1,
+        "hpTenths": 2600,
+        "damagePerSecondTenths": 180,
+        "moveTimeMultiplier": {
+          "num": 1,
+          "den": 1
+        },
+        "vision": "sameZone",
+        "attackRange": "sameZone",
+        "counters": [
+          {
+            "targets": ["infantry"],
+            "multiplier": {
+              "num": 3,
+              "den": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "artillery",
+        "name": "火砲",
+        "cost": 85,
+        "buildTicks": 120,
+        "population": 1,
+        "hpTenths": 800,
+        "damagePerSecondTenths": 220,
+        "moveTimeMultiplier": {
+          "num": 3,
+          "den": 2
+        },
+        "vision": "sameZone",
+        "attackRange": "sameAndAdjacentConfirmed",
+        "counters": [
+          {
+            "targets": ["hq", "outpost"],
+            "multiplier": {
+              "num": 3,
+              "den": 2
+            }
+          }
+        ]
+      }
+    ],
+    "structures": [
+      {
+        "id": "hq",
+        "name": "指揮部",
+        "role": "hq",
+        "hpTenths": 15000,
+        "firstDestroyBonusSupply": 0
+      },
+      {
+        "id": "outpost",
+        "name": "前哨",
+        "role": "outpost",
+        "hpTenths": 4000,
+        "firstDestroyBonusSupply": 50
+      }
+    ]
+  },
+  "map": {
+    "schemaVersion": 1,
+    "rulesVersion": "cp1-greybox.1",
+    "id": "crossroads-6",
+    "name": "Crossroads-6",
+    "linkKinds": [
+      {
+        "id": "vertical",
+        "name": "縱向",
+        "moveTicks": 80
+      },
+      {
+        "id": "lateral",
+        "name": "橫向換側",
+        "moveTicks": 120
+      }
+    ],
+    "zones": [
+      {
+        "id": "b-hq",
+        "name": "B-HQ",
+        "mirror": "a-hq",
+        "position": {
+          "col": 1,
+          "row": 0
+        }
+      },
+      {
+        "id": "b-l",
+        "name": "B-L",
+        "mirror": "a-r",
+        "position": {
+          "col": 0,
+          "row": 1
+        }
+      },
+      {
+        "id": "b-r",
+        "name": "B-R",
+        "mirror": "a-l",
+        "position": {
+          "col": 2,
+          "row": 1
+        }
+      },
+      {
+        "id": "mid-l",
+        "name": "Mid-L",
+        "mirror": "mid-r",
+        "position": {
+          "col": 0,
+          "row": 2
+        }
+      },
+      {
+        "id": "mid-r",
+        "name": "Mid-R",
+        "mirror": "mid-l",
+        "position": {
+          "col": 2,
+          "row": 2
+        }
+      },
+      {
+        "id": "a-l",
+        "name": "A-L",
+        "mirror": "b-r",
+        "position": {
+          "col": 0,
+          "row": 3
+        }
+      },
+      {
+        "id": "a-r",
+        "name": "A-R",
+        "mirror": "b-l",
+        "position": {
+          "col": 2,
+          "row": 3
+        }
+      },
+      {
+        "id": "a-hq",
+        "name": "A-HQ",
+        "mirror": "b-hq",
+        "position": {
+          "col": 1,
+          "row": 4
+        }
+      }
+    ],
+    "links": [
+      {
+        "from": "b-hq",
+        "to": "b-l",
+        "kind": "vertical"
+      },
+      {
+        "from": "b-hq",
+        "to": "b-r",
+        "kind": "vertical"
+      },
+      {
+        "from": "b-l",
+        "to": "b-r",
+        "kind": "lateral"
+      },
+      {
+        "from": "b-l",
+        "to": "mid-l",
+        "kind": "vertical"
+      },
+      {
+        "from": "b-r",
+        "to": "mid-r",
+        "kind": "vertical"
+      },
+      {
+        "from": "mid-l",
+        "to": "mid-r",
+        "kind": "lateral"
+      },
+      {
+        "from": "mid-l",
+        "to": "a-l",
+        "kind": "vertical"
+      },
+      {
+        "from": "mid-r",
+        "to": "a-r",
+        "kind": "vertical"
+      },
+      {
+        "from": "a-l",
+        "to": "a-r",
+        "kind": "lateral"
+      },
+      {
+        "from": "a-l",
+        "to": "a-hq",
+        "kind": "vertical"
+      },
+      {
+        "from": "a-r",
+        "to": "a-hq",
+        "kind": "vertical"
+      }
+    ],
+    "supplyNodes": [
+      {
+        "id": "node-mid-l",
+        "zone": "mid-l"
+      },
+      {
+        "id": "node-mid-r",
+        "zone": "mid-r"
+      }
+    ],
+    "structures": [
+      {
+        "id": "hq-a",
+        "type": "hq",
+        "side": "A",
+        "zone": "a-hq"
+      },
+      {
+        "id": "outpost-a",
+        "type": "outpost",
+        "side": "A",
+        "zone": "a-l"
+      },
+      {
+        "id": "hq-b",
+        "type": "hq",
+        "side": "B",
+        "zone": "b-hq"
+      },
+      {
+        "id": "outpost-b",
+        "type": "outpost",
+        "side": "B",
+        "zone": "b-l"
+      }
+    ],
+    "spawns": [
+      {
+        "side": "A",
+        "zone": "a-hq"
+      },
+      {
+        "side": "B",
+        "zone": "b-hq"
+      }
+    ]
+  },
+  "intel": {
+    "schemaVersion": 1,
+    "rulesVersion": "cp1-greybox.1",
+    "contactSizes": [
+      {
+        "id": "small",
+        "name": "小",
+        "minEntities": 1,
+        "maxEntities": 2
+      },
+      {
+        "id": "medium",
+        "name": "中",
+        "minEntities": 3,
+        "maxEntities": 5
+      },
+      {
+        "id": "large",
+        "name": "大",
+        "minEntities": 6,
+        "maxEntities": null
+      }
+    ],
+    "lastKnownFadeTicks": 300,
+    "scan": {
+      "cost": 20,
+      "cooldownTicks": 450,
+      "revealTicks": 100,
+      "exposedDecoyMarkerTicks": 20
+    },
+    "decoy": {
+      "cost": 15,
+      "cooldownTicks": 300,
+      "maxActive": 2,
+      "lifetimeTicks": 400,
+      "displaySize": "medium"
+    }
+  },
+  "ai": {
+    "schemaVersion": 1,
+    "rulesVersion": "cp1-greybox.1",
+    "decisionIntervalTicks": 20,
+    "contactSizeEstimates": [
+      {
+        "size": "small",
+        "infantryEquivalents": 2
+      },
+      {
+        "size": "medium",
+        "infantryEquivalents": 4
+      },
+      {
+        "size": "large",
+        "infantryEquivalents": 7
+      }
+    ],
+    "unitEquivalents": [
+      {
+        "unitType": "infantry",
+        "infantryEquivalents": {
+          "num": 1,
+          "den": 1
+        }
+      },
+      {
+        "unitType": "recon",
+        "infantryEquivalents": {
+          "num": 1,
+          "den": 2
+        }
+      },
+      {
+        "unitType": "armor",
+        "infantryEquivalents": {
+          "num": 2,
+          "den": 1
+        }
+      },
+      {
+        "unitType": "artillery",
+        "infantryEquivalents": {
+          "num": 1,
+          "den": 1
+        }
+      }
+    ],
+    "reinforcementMargin": 1,
+    "attack": {
+      "minControlledNodes": 2,
+      "minInfantryEquivalents": 12
+    },
+    "decoyAttemptIntervalTicks": 900,
+    "productionWeights": [
+      {
+        "unitType": "infantry",
+        "weight": 4
+      },
+      {
+        "unitType": "armor",
+        "weight": 2
+      },
+      {
+        "unitType": "recon",
+        "weight": 2
+      },
+      {
+        "unitType": "artillery",
+        "weight": 1
+      }
+    ]
+  }
+}

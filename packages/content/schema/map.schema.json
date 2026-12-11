@@ -73,6 +73,10 @@
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/id" },
         "name": { "$ref": "common.schema.json#/$defs/name" },
+        "mirror": {
+          "description": "對稱對應區：把 A 方的局面換成 B 方時，這一區對應到哪一區。對應兩次要回到自己；連通、補給節點、建築與出生點在對應後要一致且陣營互換。B 方遇到區域 ID 平手時，用對應區的 ID 比較（cp1-intel-greybox §4）。",
+          "$ref": "common.schema.json#/$defs/id"
+        },
         "position": {
           "description": "灰盒前端排版用的格位，不影響規則。",
           "type": "object",
@@ -84,7 +88,7 @@
           "additionalProperties": false
         }
       },
-      "required": ["id", "name", "position"],
+      "required": ["id", "name", "mirror", "position"],
       "additionalProperties": false
     },
     "link": {

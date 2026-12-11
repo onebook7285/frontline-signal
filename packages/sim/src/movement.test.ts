@@ -212,7 +212,7 @@ describe('retreat', () => {
         ...cp1Content.map,
         zones: [
           ...cp1Content.map.zones,
-          { id: 'island', name: '孤島', position: { col: 3, row: 2 } },
+          { id: 'island', name: '孤島', mirror: 'island', position: { col: 3, row: 2 } },
         ],
       },
     };

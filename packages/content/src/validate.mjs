@@ -18,7 +18,7 @@
  * @typedef {'invalid-type' | 'missing-field' | 'unknown-field' | 'negative-value' | 'below-minimum'
  *   | 'invalid-value' | 'invalid-format' | 'too-few-items' | 'duplicate-id' | 'missing-reference'
  *   | 'self-link' | 'duplicate-link' | 'invalid-map' | 'invalid-contact-sizes' | 'incomplete-table'
- *   | 'version-mismatch'} ContentErrorCode
+ *   | 'version-mismatch' | 'invalid-mirror' | 'asymmetric-links' | 'asymmetric-placement'} ContentErrorCode
  */
 
 /**
@@ -367,6 +367,92 @@ function checkTable(rows, key, ids, path, what, errors) {
 }
 
 /**
+ * 地圖對稱對應（cp1-intel-greybox §4）：每一區的 mirror 要存在、對應兩次回到自己；
+ * 連通（含種類）、補給節點、建築與出生點在對應後要一致，建築與出生點的陣營互換。
+ * 對應本身有錯時不再比對連通與配置，免得同一個錯誤報成好幾種。
+ * @param {ContentBundle['map']} map
+ * @param {Set<string>} zoneIds
+ * @param {ContentError[]} errors
+ */
+function checkMapSymmetry(map, zoneIds, errors) {
+  /** @type {Map<string, string>} */
+  const mirror = new Map();
+  let mirrorValid = true;
+  map.zones.forEach((zone, index) => {
+    const path = `/map/zones/${index}/mirror`;
+    if (!zoneIds.has(zone.mirror)) {
+      requireRef(zoneIds, zone.mirror, path, '區', errors);
+      mirrorValid = false;
+      return;
+    }
+    mirror.set(zone.id, zone.mirror);
+  });
+  if (!mirrorValid) return;
+  map.zones.forEach((zone, index) => {
+    const back = mirror.get(zone.mirror);
+    if (back !== zone.id) {
+      errors.push({
+        code: 'invalid-mirror',
+        path: `/map/zones/${index}/mirror`,
+        message: `${zone.id} 對應到 ${zone.mirror}，但 ${zone.mirror} 對應到 ${back ?? '（無）'}，對應兩次要回到自己`,
+      });
+      mirrorValid = false;
+    }
+  });
+  if (!mirrorValid) return;
+
+  /** @param {string} zone */
+  const flip = (zone) => mirror.get(zone) ?? zone;
+  /** @param {'A' | 'B'} side */
+  const other = (side) => (side === 'A' ? 'B' : 'A');
+
+  /** @param {string} from @param {string} to @param {string} kind */
+  const linkKey = (from, to, kind) => `${[from, to].sort().join('|')}:${kind}`;
+  const links = new Set(map.links.map((link) => linkKey(link.from, link.to, link.kind)));
+  map.links.forEach((link, index) => {
+    if (!links.has(linkKey(flip(link.from), flip(link.to), link.kind))) {
+      errors.push({
+        code: 'asymmetric-links',
+        path: `/map/links/${index}`,
+        message: `${link.from}–${link.to}（${link.kind}）對應後是 ${flip(link.from)}–${flip(link.to)}，地圖上沒有同種類的這條連通`,
+      });
+    }
+  });
+
+  const nodes = new Set(map.supplyNodes.map((node) => node.zone));
+  map.supplyNodes.forEach((node, index) => {
+    if (!nodes.has(flip(node.zone))) {
+      errors.push({
+        code: 'asymmetric-placement',
+        path: `/map/supplyNodes/${index}`,
+        message: `補給節點 ${node.id} 在 ${node.zone}，對應區 ${flip(node.zone)} 沒有補給節點`,
+      });
+    }
+  });
+  const structures = new Set(map.structures.map((s) => `${s.type}:${s.side}:${s.zone}`));
+  map.structures.forEach((structure, index) => {
+    const mirrored = `${structure.type}:${other(structure.side)}:${flip(structure.zone)}`;
+    if (!structures.has(mirrored)) {
+      errors.push({
+        code: 'asymmetric-placement',
+        path: `/map/structures/${index}`,
+        message: `${structure.side} 方的 ${structure.type}（${structure.id}）在 ${structure.zone}，${other(structure.side)} 方在對應區 ${flip(structure.zone)} 沒有同類型建築`,
+      });
+    }
+  });
+  const spawns = new Set(map.spawns.map((spawn) => `${spawn.side}:${spawn.zone}`));
+  map.spawns.forEach((spawn, index) => {
+    if (!spawns.has(`${other(spawn.side)}:${flip(spawn.zone)}`)) {
+      errors.push({
+        code: 'asymmetric-placement',
+        path: `/map/spawns/${index}`,
+        message: `${spawn.side} 方出生點在 ${spawn.zone}，${other(spawn.side)} 方的出生點不在對應區 ${flip(spawn.zone)}`,
+      });
+    }
+  });
+}
+
+/**
  * 跨表檢查；只在結構檢查通過後呼叫。
  * @param {ContentBundle} bundle
  * @returns {ContentError[]}
@@ -485,6 +571,11 @@ export function checkContentSemantics(bundle) {
         message: `${side} 方必須恰好有 1 座 HQ（目前 ${hqs} 座）`,
       });
     }
+  }
+
+  // 地圖本身的引用或重複有錯時，對稱比對只會跟著報錯，等前面修好再比。
+  if (!errors.some((error) => error.path.startsWith('/map/'))) {
+    checkMapSymmetry(map, zoneIds, errors);
   }
 
   const [firstZone] = zoneIds;
