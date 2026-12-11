@@ -347,7 +347,6 @@ async function runScenario(browser, baseUrl, scenario) {
   await mkdir(outputDir, { recursive: true });
   await page.screenshot({
     path: join(outputDir, `cp1-06-${scenario.name}-picker.png`),
-    fullPage: true,
   });
 
   await tap(page, `#unit-picker [data-unit-id="${entityIds[0]}"]`, scenario.hasTouch);

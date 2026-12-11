@@ -455,6 +455,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
       const unit = view.ownUnits.find((entry) => entry.entityId === entityId);
       state.notice = `已選取 ${unit ? unitName(unit.unitType) : '單位'} #${entityId}。`;
     }
+    state.picker = null;
     render();
   }
 
@@ -544,6 +545,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
       case 'select-picker-all':
         if (!state.picker) return;
         state.selected = new Set(state.picker);
+        state.picker = null;
         state.notice = `已選取 ${state.selected.size} 個單位。`;
         render();
         return;
