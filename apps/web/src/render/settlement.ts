@@ -1,7 +1,7 @@
 import type { ContentBundle } from '@frontline-signal/content';
-import type { GameEvent, PlayerView } from '@frontline-signal/sim';
+import type { GameEvent, MatchStats, PlayerView } from '@frontline-signal/sim';
 import { formatClock } from '../format';
-import type { MatchStatsView, PlayerSide } from '../game/types';
+import type { PlayerSide } from '../game/types';
 
 const REASON_LABELS: Record<string, string> = {
   hqDestroyed: 'HQ 被擊破',
@@ -13,10 +13,8 @@ const REASON_LABELS: Record<string, string> = {
 
 export interface SettlementData {
   readonly view: PlayerView<PlayerSide>;
-  readonly stats: MatchStatsView;
+  readonly stats: MatchStats;
   readonly events: readonly GameEvent[];
-  readonly submittedCommands: number;
-  readonly mode: 'mock' | 'sim';
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -61,7 +59,7 @@ export function renderSettlement(
   data: SettlementData,
   onDownload: () => void,
 ): void {
-  const { view, stats, events, submittedCommands, mode } = data;
+  const { view, stats, events } = data;
   const outcome = view.outcome;
   if (!outcome) {
     container.replaceChildren();
@@ -71,9 +69,26 @@ export function renderSettlement(
 
   const zoneNames = new Map(content.map.zones.map((zone) => [zone.id, zone.name]));
   const ticksPerSecond = content.rules.ticksPerSecond;
+  const opponent = view.side === 'A' ? 'B' : 'A';
   const result = outcome.winner === null ? '平局' : outcome.winner === view.side ? '勝利' : '敗北';
   const resultClass =
     outcome.winner === null ? 'is-draw' : outcome.winner === view.side ? 'is-victory' : 'is-defeat';
+
+  const playerStats = stats.sides[view.side];
+  const opponentStats = stats.sides[opponent];
+  const statRows = content.units.units.map((unit) => [
+    unit.name,
+    String(playerStats.kills[unit.id] ?? 0),
+    String(opponentStats.kills[unit.id] ?? 0),
+  ]);
+  const playerKills = content.units.units.reduce(
+    (total, unit) => total + (playerStats.kills[unit.id] ?? 0),
+    0,
+  );
+  const opponentKills = content.units.units.reduce(
+    (total, unit) => total + (opponentStats.kills[unit.id] ?? 0),
+    0,
+  );
 
   container.replaceChildren();
   container.hidden = false;
@@ -104,21 +119,14 @@ export function renderSettlement(
   statsSection.append(
     table(
       ['兵種', '我方擊毀', '敵方擊毀'],
+      [...statRows, ['合計', String(playerKills), String(opponentKills)]],
       [
-        ...stats.rows.map((row) => [
-          row.name,
-          String(row.killedByPlayer),
-          String(row.killedByOpponent),
-        ]),
-        ['合計', String(stats.totalKilledByPlayer), String(stats.totalKilledByOpponent)],
-      ],
-      [
-        ...stats.rows.map((row) => [['stat-row', row.unitType]] as const),
+        ...content.units.units.map((unit) => [['stat-row', unit.id]] as const),
         [['stat-row', 'total']] as const,
       ],
     ),
   );
-  statsSection.setAttribute('data-stat-rows', String(stats.rows.length));
+  statsSection.setAttribute('data-stat-rows', String(content.units.units.length));
   card.append(statsSection);
 
   const decoySection = element('section', 'settlement-section');
@@ -145,11 +153,12 @@ export function renderSettlement(
 
   const exportSection = element('section', 'settlement-section');
   exportSection.append(element('h3', undefined, '事件紀錄'));
+  const accepted = events.filter((event) => event.kind === 'commandAccepted').length;
   exportSection.append(
     element(
       'p',
       'muted',
-      `${events.length} 筆事件、${submittedCommands} 筆已送出指令；下載後可交給分析腳本。`,
+      `${events.length} 筆事件、${accepted} 筆已接受指令；下載後可交給分析腳本。`,
     ),
   );
   const download = element('button', 'primary-action', '下載事件紀錄（JSON）');
@@ -160,15 +169,6 @@ export function renderSettlement(
     onDownload();
   });
   exportSection.append(download);
-  if (mode === 'mock') {
-    exportSection.append(
-      element(
-        'p',
-        'muted mock-note',
-        '目前是 mock 資料（CP1-04／05 合併後改接模擬核心的事件流）。',
-      ),
-    );
-  }
   card.append(exportSection);
 
   container.append(card);

@@ -38,7 +38,6 @@ export interface BoardHandlers {
 export interface Board {
   readonly element: SVGSVGElement;
   update(view: PlayerView<PlayerSide>, state: BoardState): void;
-  updateTiming(view: PlayerView<PlayerSide>): void;
 }
 
 interface ZoneParts {
@@ -128,6 +127,7 @@ function createToken(spec: TokenSpec): SVGGElement {
   if (own && spec.entityIds) {
     group.setAttribute('data-entity-ids', spec.entityIds.join(','));
     group.setAttribute('data-touch-target', '');
+    group.setAttribute('data-moving', String(spec.moving));
   }
   if (spec.selectedCount > 0) {
     group.classList.add(spec.selectedCount >= spec.count ? 'is-selected' : 'is-partial');
@@ -532,31 +532,5 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
     }
   }
 
-  function updateTiming(view: PlayerView<PlayerSide>): void {
-    for (const pill of root.querySelectorAll<SVGGElement>('[data-last-seen-tick]')) {
-      const lastSeenTick = Number(pill.getAttribute('data-last-seen-tick'));
-      if (!Number.isFinite(lastSeenTick)) continue;
-      const remaining = lastKnownRemainingSeconds(
-        lastSeenTick,
-        view.tick,
-        fadeTicks,
-        ticksPerSecond,
-      );
-      pill.setAttribute('opacity', lastKnownOpacity(lastSeenTick, view.tick, fadeTicks).toFixed(2));
-      const text = pill.querySelector('.intel-label');
-      if (text) text.textContent = `上次 ${remaining}s`;
-    }
-    for (const pill of root.querySelectorAll<SVGGElement>('[data-expires-at-tick]')) {
-      const expiresAtTick = Number(pill.getAttribute('data-expires-at-tick'));
-      if (!Number.isFinite(expiresAtTick)) continue;
-      const remaining = ticksToSeconds(expiresAtTick - view.tick, ticksPerSecond);
-      const text = pill.querySelector('.intel-label');
-      if (!text) continue;
-      const kind = pill.getAttribute('data-intel-kind');
-      if (kind === 'decoy') text.textContent = `誘餌 ${remaining}s`;
-      if (kind === 'scan') text.textContent = `掃描中 ${remaining}s`;
-    }
-  }
-
-  return { element: root, update, updateTiming };
+  return { element: root, update };
 }

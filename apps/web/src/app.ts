@@ -1,15 +1,16 @@
 import type { ContentBundle } from '@frontline-signal/content';
-import type { Command, EntityId, PlayerView, UnitTypeId, ZoneId } from '@frontline-signal/sim';
-import {
-  issueDecoy,
-  issueHold,
-  issueMove,
-  issueProduce,
-  issueRetreat,
-  issueScan,
-} from './commands';
-import { formatClock, ticksToSeconds } from './format';
-import type { GameSession, PlayerSide, SessionChange } from './game/types';
+import type {
+  Command,
+  CommandBody,
+  EntityId,
+  PlayerView,
+  UnitTypeId,
+  ZoneId,
+} from '@frontline-signal/sim';
+import { decoyBody, holdBody, moveBody, produceBody, retreatBody, scanBody } from './commands';
+import { buildEventExport } from './export';
+import { commandKindLabel, formatClock, rejectReasonLabel, ticksToSeconds } from './format';
+import type { CommandFeedback, GameSession, PlayerSide, SessionChange } from './game/types';
 import { createBoard, type Board, type TargetingMode } from './render/board';
 import { renderSettlement } from './render/settlement';
 
@@ -21,6 +22,9 @@ interface UiState {
   productionOpen: boolean;
   pauseReason: PauseReason;
   notice: string;
+  lastCommand: Command<PlayerSide> | null;
+  commandCount: number;
+  lastFeedback: CommandFeedback | null;
 }
 
 interface ActionSpec {
@@ -57,8 +61,9 @@ interface AppElements {
   readonly productionMeta: HTMLElement;
   readonly productionOptions: HTMLElement;
   readonly actionBar: HTMLElement;
-  readonly mockBar: HTMLElement;
-  readonly finishMock: HTMLButtonElement;
+  readonly sessionBar: HTMLElement;
+  readonly rulesVersion: HTMLElement;
+  readonly seed: HTMLElement;
   readonly settlement: HTMLElement;
   readonly pauseAction: HTMLButtonElement;
   readonly scanMeta: HTMLElement;
@@ -141,9 +146,9 @@ function buildShell(root: HTMLElement): {
         <div class="production-options" id="production-options"></div>
       </section>
       <nav class="action-bar" id="action-bar" aria-label="指令"></nav>
-      <footer class="mock-bar" id="mock-bar">
-        <span>灰盒 mock 資料（CP1-04／05 合併後接真資料）</span>
-        <button type="button" class="ghost-action" data-action="finish-mock">示範：前往結算</button>
+      <footer class="session-bar" id="session-bar">
+        <span>rulesVersion <strong data-field="rules-version"></strong> · seed <strong data-field="seed"></strong></span>
+        <span>AI 尚未接入；B 方目前不會行動。</span>
       </footer>
       <section class="settlement" id="settlement" hidden></section>
     </div>
@@ -192,8 +197,9 @@ function buildShell(root: HTMLElement): {
       productionMeta: mustQuery<HTMLElement>(shell, '[data-field="production-meta"]'),
       productionOptions: mustQuery<HTMLElement>(shell, '#production-options'),
       actionBar,
-      mockBar: mustQuery<HTMLElement>(shell, '#mock-bar'),
-      finishMock: mustQuery<HTMLButtonElement>(shell, '[data-action="finish-mock"]'),
+      sessionBar: mustQuery<HTMLElement>(shell, '#session-bar'),
+      rulesVersion: mustQuery<HTMLElement>(shell, '[data-field="rules-version"]'),
+      seed: mustQuery<HTMLElement>(shell, '[data-field="seed"]'),
       settlement: mustQuery<HTMLElement>(shell, '#settlement'),
       pauseAction: requiredButton('pause'),
       scanMeta: requiredMeta('scan'),
@@ -211,6 +217,9 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     productionOpen: false,
     pauseReason: null,
     notice: '',
+    lastCommand: null,
+    commandCount: 0,
+    lastFeedback: null,
   };
 
   const zoneNames = new Map(content.map.zones.map((zone) => [zone.id, zone.name]));
@@ -260,9 +269,12 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
       : `冷卻 ${ticksToSeconds(remainingTicks, ticksPerSecond)} 秒`;
   }
 
-  function submit(command: Command<PlayerSide>, notice: string): void {
+  function submit(body: CommandBody<PlayerSide>, notice: string): void {
+    state.commandCount += 1;
     state.notice = notice;
-    session.submit(command);
+    state.lastFeedback = null;
+    const command = session.submit(body);
+    state.lastCommand = command;
     render();
   }
 
@@ -284,7 +296,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
 
     if (state.targeting === 'scan') {
       state.targeting = 'none';
-      submit(issueScan(session, zoneId), `已送出掃描：${zoneName(zoneId)}。`);
+      submit(scanBody(zoneId), `已送出掃描：${zoneName(zoneId)}。`);
       return;
     }
 
@@ -295,7 +307,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
         return;
       }
       state.targeting = 'none';
-      submit(issueDecoy(session, zoneId), `已送出假接觸：${zoneName(zoneId)}。`);
+      submit(decoyBody(zoneId), `已送出假接觸：${zoneName(zoneId)}。`);
       return;
     }
 
@@ -313,7 +325,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
       }
       const count = state.selected.size;
       submit(
-        issueMove(session, [...state.selected], zoneId),
+        moveBody([...state.selected], zoneId),
         `已送出移動：${count} 個單位 → ${zoneName(zoneId)}。`,
       );
       return;
@@ -334,12 +346,12 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     const view = session.getView();
     if (view.outcome) return;
     state.productionOpen = false;
-    submit(issueProduce(session, unitType), `已送出 ${unitName(unitType)} 生產。`);
+    submit(produceBody(unitType), `已送出 ${unitName(unitType)} 生產。`);
   }
 
   function handleAction(action: string): void {
     const view = session.getView();
-    if (view.outcome && action !== 'download-events') return;
+    if (view.outcome) return;
 
     switch (action) {
       case 'clear-selection':
@@ -351,17 +363,11 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
         return;
       case 'hold':
         if (state.selected.size === 0) return;
-        submit(
-          issueHold(session, [...state.selected]),
-          `已送出固守：${state.selected.size} 個單位。`,
-        );
+        submit(holdBody([...state.selected]), `已送出固守：${state.selected.size} 個單位。`);
         return;
       case 'retreat':
         if (state.selected.size === 0) return;
-        submit(
-          issueRetreat(session, [...state.selected]),
-          `已送出撤回：${state.selected.size} 個單位。`,
-        );
+        submit(retreatBody([...state.selected]), `已送出撤回：${state.selected.size} 個單位。`);
         return;
       case 'scan':
         state.productionOpen = false;
@@ -393,18 +399,6 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
       case 'resume-from-banner':
         resume();
         return;
-      case 'finish-mock': {
-        const debug = session as GameSession & { finishMatch?: () => void };
-        if (!debug.finishMatch) return;
-        state.selected.clear();
-        state.targeting = 'none';
-        state.productionOpen = false;
-        state.pauseReason = null;
-        state.notice = '';
-        debug.finishMatch();
-        render();
-        return;
-      }
       default:
         return;
     }
@@ -440,15 +434,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
   }
 
   function downloadEvents(view: PlayerView<PlayerSide>): void {
-    const payload = {
-      schemaVersion: 1,
-      rulesVersion: view.rulesVersion,
-      exportedAtTick: view.tick,
-      viewSide: view.side,
-      outcome: view.outcome,
-      submittedCommands: session.getSubmittedCommands(),
-      events: session.getEvents(),
-    };
+    const payload = buildEventExport(view, session.getEvents(), session.seed);
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
@@ -473,6 +459,8 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     elements.queue.textContent = `${view.productionQueue.length}/${content.rules.productionQueueLimit}${queueSuffix}`;
     elements.scan.textContent = cooldownLabel(view.intel.scan.cooldownRemainingTicks);
     elements.decoy.textContent = cooldownLabel(view.intel.decoy.cooldownRemainingTicks);
+    elements.rulesVersion.textContent = view.rulesVersion;
+    elements.seed.textContent = String(session.seed);
   }
 
   function renderActionMeta(view: PlayerView<PlayerSide>): void {
@@ -496,17 +484,22 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     );
     elements.shell.setAttribute('data-pause-reason', paused ? (state.pauseReason ?? 'manual') : '');
     elements.shell.setAttribute('data-tick', String(view.tick));
-    elements.shell.setAttribute(
-      'data-command-count',
-      String(session.getSubmittedCommands().length),
-    );
+    elements.shell.setAttribute('data-command-count', String(state.commandCount));
     elements.shell.classList.toggle('is-finished', outcome !== null);
 
     renderHud(view);
     renderActionMeta(view);
 
+    const noUnits = view.ownUnits.length === 0 && view.productionQueue.length === 0;
+    const producing = view.ownUnits.length === 0 && view.productionQueue.length > 0;
     const baseText =
-      selectedCount > 0 ? '點目標區移動，或使用下方指令。' : '點選我方棋子或區域選取單位。';
+      selectedCount > 0
+        ? '點目標區移動，或使用下方指令。'
+        : noUnits
+          ? '尚無我方單位：先按「生產」建立部隊。'
+          : producing
+            ? '單位生產中：完成後可點選。'
+            : '點選我方棋子或區域選取單位。';
     const modeText =
       state.targeting === 'scan'
         ? '掃描：點選要掃描的區。'
@@ -519,16 +512,18 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     elements.statusText.textContent = text;
     elements.status.setAttribute('data-selected-count', String(selectedCount));
     elements.status.setAttribute('data-targeting', state.targeting);
-    const lastCommand = session.getSubmittedCommands().at(-1);
-    elements.status.setAttribute('data-last-command', lastCommand?.kind ?? '');
+    elements.status.setAttribute('data-last-command', state.lastCommand?.kind ?? '');
     elements.status.setAttribute(
       'data-last-command-tick',
-      lastCommand ? String(lastCommand.tick) : '',
+      state.lastCommand ? String(state.lastCommand.tick) : '',
     );
+    elements.status.setAttribute('data-command-count', String(state.commandCount));
+    elements.status.setAttribute('data-last-feedback', state.lastFeedback?.kind ?? '');
     elements.status.setAttribute(
-      'data-command-count',
-      String(session.getSubmittedCommands().length),
+      'data-last-feedback-command',
+      state.lastFeedback?.commandKind ?? '',
     );
+    elements.status.setAttribute('data-last-feedback-reason', state.lastFeedback?.reason ?? '');
     elements.clearSelection.hidden =
       outcome !== null ||
       (selectedCount === 0 && state.targeting === 'none' && !state.productionOpen);
@@ -541,8 +536,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
 
     elements.production.hidden = outcome !== null || !state.productionOpen;
     elements.productionMeta.textContent = `佇列 ${view.productionQueue.length}/${content.rules.productionQueueLimit} · 補給 ${view.supply}`;
-    elements.mockBar.hidden = outcome !== null || session.mode !== 'mock';
-    elements.finishMock.hidden = outcome !== null || session.mode !== 'mock';
+    elements.sessionBar.hidden = outcome !== null;
 
     board.update(view, { selected: state.selected, targeting: state.targeting });
 
@@ -570,8 +564,6 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
           view,
           stats: session.getStats(),
           events: session.getEvents(),
-          submittedCommands: session.getSubmittedCommands().length,
-          mode: session.mode,
         },
         () => downloadEvents(view),
       );
@@ -582,12 +574,18 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
   }
 
   function renderTick(): void {
-    const view = session.getView();
-    if (view.outcome) return;
-    elements.clock.textContent = formatClock(view.tick, ticksPerSecond);
-    elements.tick.textContent = String(view.tick);
-    elements.shell.setAttribute('data-tick', String(view.tick));
-    board.updateTiming(view);
+    const feedback = session.takeFeedback();
+    if (feedback) {
+      state.lastFeedback = feedback;
+      state.notice =
+        feedback.kind === 'accepted'
+          ? `指令已接受：${commandKindLabel(feedback.commandKind)}。`
+          : `指令被拒絕：${commandKindLabel(feedback.commandKind)}（${
+              feedback.reason ? rejectReasonLabel(feedback.reason) : '未知原因'
+            }）。`;
+    }
+    // 每個 tick 都重新從 buildPlayerView 的視圖繪製；避免只更新時鐘而讓生產／情報畫面停住。
+    render();
   }
 
   const unsubscribe = session.subscribe((change: SessionChange) => {

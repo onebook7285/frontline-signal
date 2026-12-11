@@ -457,7 +457,7 @@ body {
   opacity: 0.45;
 }
 
-.mock-bar {
+.session-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -585,7 +585,7 @@ body {
 .app-shell.is-finished .board-wrap,
 .app-shell.is-finished .production-panel,
 .app-shell.is-finished .action-bar,
-.app-shell.is-finished .mock-bar {
+.app-shell.is-finished .session-bar {
   display: none;
 }
 
