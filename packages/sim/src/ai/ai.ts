@@ -212,14 +212,12 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
       list.push(unit.entityId);
       byZone.set(best, list);
     }
-    return [...byZone.entries()]
-      .sort(([a], [b]) => compareStrings(a, b))
-      .map(
-        ([zone, entityIds]): CommandBody<S> => ({
-          kind: 'move',
-          payload: { entityIds: [...entityIds].sort((a, b) => a - b), zone },
-        }),
-      );
+    const result: CommandBody<S>[] = [];
+    for (const zone of [...byZone.keys()].sort(compareStrings)) {
+      const entityIds = [...(byZone.get(zone) ?? [])].sort((a, b) => a - b);
+      result.push({ kind: 'move', payload: { entityIds, zone } });
+    }
+    return result;
   }
 
   // ─── 假接觸與生產（獨立執行） ─────────────────────────────
