@@ -159,8 +159,17 @@ export interface ContentIndex {
   spawnZone(side: Side): ZoneId;
   /** 兵種走一條連通的時間：moveTicks × moveTimeMultiplier，先乘後除、無條件捨去。 */
   unitMoveTicks(unitType: UnitTypeId, baseTicks: number): number;
-  /** 從 from 出發到各區的最短路徑（依移動時間；平手取區域 ID 序列字典序較小者）。 */
-  pathsFrom(unitType: UnitTypeId, from: ZoneId): ReadonlyMap<ZoneId, PathResult>;
+  /** 地圖宣告的對稱對應區（content 的 zone.mirror）。 */
+  mirrorZone(zone: ZoneId): ZoneId;
+  /**
+   * 平手比較用的「己方視角」區域 ID：A 用原 ID，B 用對應區的 ID（§4）。
+   * 同樣的指令在兩方因此得到互為對稱的結果。
+   */
+  tieKey(side: Side, zone: ZoneId): string;
+  /**
+   * side 方的單位從 from 出發到各區的最短路徑（依移動時間；平手取己方視角區域 ID 序列字典序較小者）。
+   */
+  pathsFrom(side: Side, unitType: UnitTypeId, from: ZoneId): ReadonlyMap<ZoneId, PathResult>;
 }
 
 const indexCache = new WeakMap<ContentBundle, ContentIndex>();
@@ -182,6 +191,7 @@ export function indexContent(content: ContentBundle): ContentIndex {
   }
   for (const list of adjacency.values()) list.sort((a, b) => compareStrings(a.zone, b.zone));
   const spawns = new Map(content.map.spawns.map((spawn) => [spawn.side, spawn.zone]));
+  const mirrors = new Map(content.map.zones.map((zone) => [zone.id, zone.mirror]));
   const pathCache = new Map<string, ReadonlyMap<ZoneId, PathResult>>();
 
   const index: ContentIndex = {
@@ -209,11 +219,17 @@ export function indexContent(content: ContentBundle): ContentIndex {
       const { num, den } = index.unit(unitType).moveTimeMultiplier;
       return Math.max(1, Math.floor((baseTicks * num) / den));
     },
-    pathsFrom(unitType, from) {
-      const key = `${unitType}\u0000${from}`;
+    mirrorZone(zone) {
+      const mirror = mirrors.get(zone);
+      if (mirror === undefined) throw new Error(`區 ${zone} 沒有對稱對應`);
+      return mirror;
+    },
+    tieKey: (side, zone) => (side === 'A' ? zone : index.mirrorZone(zone)),
+    pathsFrom(side, unitType, from) {
+      const key = `${side}\u0000${unitType}\u0000${from}`;
       let result = pathCache.get(key);
       if (!result) {
-        result = dijkstra(index, unitType, from);
+        result = dijkstra(index, side, unitType, from);
         pathCache.set(key, result);
       }
       return result;
@@ -223,19 +239,21 @@ export function indexContent(content: ContentBundle): ContentIndex {
   return index;
 }
 
-/** 標籤為（移動時間, 區域 ID 序列）的 Dijkstra；圖很小，用 O(V²) 版本即可。 */
+/** 標籤為（移動時間, 己方視角區域 ID 序列）的 Dijkstra；圖很小，用 O(V²) 版本即可。 */
 function dijkstra(
   index: ContentIndex,
+  side: Side,
   unitType: UnitTypeId,
   from: ZoneId,
 ): Map<ZoneId, PathResult> {
+  const key = (zone: ZoneId): string => index.tieKey(side, zone);
   const best = new Map<ZoneId, PathResult>([[from, { cost: 0, path: [from] }]]);
   const done = new Set<ZoneId>();
   for (;;) {
     let current: [ZoneId, PathResult] | null = null;
     for (const entry of best) {
       if (done.has(entry[0])) continue;
-      if (current === null || comparePathResults(entry[1], current[1]) < 0) current = entry;
+      if (current === null || comparePathResults(entry[1], current[1], key) < 0) current = entry;
     }
     if (current === null) return best;
     const [zone, label] = current;
@@ -247,18 +265,25 @@ function dijkstra(
         path: [...label.path, neighbor.zone],
       };
       const existing = best.get(neighbor.zone);
-      if (!existing || comparePathResults(candidate, existing) < 0) {
+      if (!existing || comparePathResults(candidate, existing, key) < 0) {
         best.set(neighbor.zone, candidate);
       }
     }
   }
 }
 
-export function comparePathResults(a: PathResult, b: PathResult): number {
+/** key 把區域 ID 換成比較用的鍵（預設原 ID；sim 傳入己方視角的 tieKey）。 */
+export function comparePathResults(
+  a: PathResult,
+  b: PathResult,
+  key: (zone: ZoneId) => string = (zone) => zone,
+): number {
   if (a.cost !== b.cost) return a.cost - b.cost;
   const length = Math.min(a.path.length, b.path.length);
   for (let i = 0; i < length; i += 1) {
-    const order = compareStrings(a.path[i] ?? '', b.path[i] ?? '');
+    const ai = a.path[i];
+    const bi = b.path[i];
+    const order = compareStrings(ai === undefined ? '' : key(ai), bi === undefined ? '' : key(bi));
     if (order !== 0) return order;
   }
   return a.path.length - b.path.length;
