@@ -1,10 +1,14 @@
 import type { ContentBundle } from '@frontline-signal/content';
 import {
   buildPlayerView,
+  createAi,
+  createAiRng,
   createGameLoop,
   createVisibility,
   createWorld,
   deriveMatchStats,
+  type AiPlayer,
+  type AiRng,
   type Command,
   type CommandBody,
   type GameEvent,
@@ -18,8 +22,13 @@ import type { CommandFeedback, GameSession, PlayerSide, SessionChange } from './
 const TICK_MS = 100;
 export const DEFAULT_SEED = 1;
 
+export interface SimSessionOptions {
+  /** 每個 100 ms 推進幾個 tick；預設 1（10 Hz）。e2e 可用 URL 參數加速。 */
+  readonly speed?: number;
+}
+
 /**
- * 真資料 adapter：10 Hz 推進 packages/sim 的 GameLoop。
+ * 真資料 adapter：10 Hz 推進 packages/sim 的 GameLoop，B 方由 AI v0 控制。
  * 畫面每個 tick 都只從 buildPlayerView 重新取得；不把 WorldState 的其他欄位帶進 UI。
  */
 export class SimSession implements GameSession {
@@ -27,6 +36,9 @@ export class SimSession implements GameSession {
   readonly seed: number;
 
   private readonly loop: GameLoop;
+  private readonly ai: AiPlayer<'B'>;
+  private readonly aiRng: AiRng;
+  private readonly ticksPerAdvance: number;
   private readonly listeners = new Set<(change: SessionChange) => void>();
   private readonly events: GameEvent[] = [];
   private view: PlayerView<PlayerSide>;
@@ -35,16 +47,26 @@ export class SimSession implements GameSession {
   private feedback: CommandFeedback | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
 
-  constructor(content: ContentBundle, seed: number = DEFAULT_SEED) {
+  constructor(
+    content: ContentBundle,
+    seed: number = DEFAULT_SEED,
+    options: SimSessionOptions = {},
+  ) {
     this.seed = seed;
+    const speed = options.speed ?? 1;
+    this.ticksPerAdvance = Number.isFinite(speed)
+      ? Math.max(1, Math.min(60, Math.floor(speed)))
+      : 1;
     const world = createWorld(content, seed);
     this.loop = createGameLoop(world, createVisibility);
+    this.ai = createAi('B', content);
+    this.aiRng = createAiRng(seed);
     this.view = buildPlayerView(this.loop.world, this.side);
   }
 
   start(): void {
     if (this.timer !== null || this.finished) return;
-    this.timer = setInterval(() => this.advance(), TICK_MS);
+    this.timer = setInterval(() => this.advanceFrame(), TICK_MS);
   }
 
   getView(): PlayerView<PlayerSide> {
@@ -97,18 +119,27 @@ export class SimSession implements GameSession {
     this.listeners.clear();
   }
 
-  private advance(): void {
+  private advanceFrame(): void {
     if (this.paused || this.finished) return;
-    const events = this.loop.advance();
-    this.events.push(...events);
-    this.captureFeedback(events);
-    this.view = buildPlayerView(this.loop.world, this.side);
 
-    if (this.view.outcome) {
-      this.finished = true;
-      this.stopTimer();
-      this.emit('view');
-      return;
+    for (let step = 0; step < this.ticksPerAdvance; step += 1) {
+      // AI 只看自己的 PlayerView；每 tick 都可呼叫，AI 內部會依 decisionIntervalTicks 節流。
+      const aiView = buildPlayerView(this.loop.world, this.ai.side);
+      for (const body of this.ai.decide(aiView, this.aiRng)) {
+        this.loop.submit(this.ai.side, body);
+      }
+
+      const events = this.loop.advance();
+      this.events.push(...events);
+      this.captureFeedback(events);
+      this.view = buildPlayerView(this.loop.world, this.side);
+
+      if (this.view.outcome) {
+        this.finished = true;
+        this.stopTimer();
+        this.emit('view');
+        return;
+      }
     }
 
     this.emit('tick');

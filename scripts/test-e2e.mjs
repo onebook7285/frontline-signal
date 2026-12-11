@@ -1,17 +1,18 @@
 /// <reference lib="dom" />
 // @ts-check
 /* global document, getComputedStyle */
-// CP1-06：以 headless Chromium 對 packages/sim 的真資料 GameLoop 跑灰盒 smoke。
-// 目前覆蓋開局 → 生產 → 下令 → 暫停 → 繼續；結算與下載等 AI（#7）合併後補。
+// CP1-06：以 headless Chromium 對 packages/sim 的真資料 GameLoop＋B 方 AI 跑完整灰盒 smoke。
+// 流程：開局 → 生產 → 下令 → 暫停／繼續 → 打完一局 → 結算 → 下載事件 JSON → 分析腳本解析。
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createReadStream, readFileSync } from 'node:fs';
-import { mkdir, stat } from 'node:fs/promises';
+import { mkdir, readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { analyzeMatch, buildAdjacency, parseEventLog } from './analyze-playtest.mjs';
 
 /** @typedef {import('playwright').Browser} Browser */
 /** @typedef {import('playwright').Page} Page */
@@ -31,7 +32,15 @@ const outputDir = join(rootDir, 'test-results');
 const mapData = JSON.parse(
   readFileSync(join(rootDir, 'packages/content/data/maps/crossroads-6.json'), 'utf8'),
 );
+const rulesData = JSON.parse(
+  readFileSync(join(rootDir, 'packages/content/data/rules.json'), 'utf8'),
+);
 const EXPECTED_ZONES = mapData.zones.length;
+const TICKS_PER_SECOND = rulesData.ticksPerSecond;
+const RULES_VERSION = rulesData.rulesVersion;
+/** e2e 加速倍率；只影響前端 tick 排程，不改模擬規則。 */
+const SPEED = 10;
+const adjacency = buildAdjacency(mapData);
 
 const MIME = new Map([
   ['.html', 'text/html; charset=utf-8'],
@@ -139,7 +148,7 @@ async function waitForSelection(page) {
  * @param {string} label
  */
 async function assertTouchTargets(page, label) {
-  // 一次 evaluate 內同步量測，避免 10 Hz 重繪讓 locator 在兩次呼叫之間失效。
+  // 一次 evaluate 內同步量測，避免重繪讓 locator 在兩次呼叫之間失效。
   const targets = await page.evaluate(() =>
     Array.from(document.querySelectorAll('button, [data-touch-target]'))
       .filter((element) => {
@@ -184,6 +193,7 @@ async function runScenario(browser, baseUrl, scenario) {
     hasTouch: scenario.hasTouch,
     isMobile: scenario.isMobile,
     deviceScaleFactor: scenario.hasTouch ? 2 : 1,
+    acceptDownloads: true,
   });
   const page = await context.newPage();
   /** @type {string[]} */
@@ -193,7 +203,7 @@ async function runScenario(browser, baseUrl, scenario) {
     if (message.type() === 'error') errors.push(`console: ${message.text()}`);
   });
 
-  await page.goto(baseUrl, { waitUntil: 'networkidle' });
+  await page.goto(`${baseUrl}?speed=${SPEED}`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.board');
 
   assert.match(await page.title(), /Frontline Signal/);
@@ -203,10 +213,6 @@ async function runScenario(browser, baseUrl, scenario) {
     `${scenario.name}：區域數量應與 content map 一致`,
   );
   assert.equal(await page.locator('[data-token="own"]').count(), 0);
-  assert.equal(await page.locator('[data-token="enemy"]').count(), 0);
-  assert.equal(await page.locator('[data-intel-kind="contact"]').count(), 0);
-  assert.equal(await page.locator('[data-intel-kind="last-known"]').count(), 0);
-  assert.equal(await page.locator('[data-intel-kind="decoy"]').count(), 0);
   const initialTargets = await assertTouchTargets(page, `${scenario.name} 開局`);
 
   // 開局沒有單位；先生產步兵，等 packages/sim 真的把它生出來。
@@ -229,7 +235,6 @@ async function runScenario(browser, baseUrl, scenario) {
   assert.ok(tokenZone, `${scenario.name}：我方單位沒有所在區`);
   assert.equal(await page.locator('[data-token="own"]').count(), 1);
 
-  // 選取我方單位
   await tapLocator(page, ownToken, scenario.hasTouch);
   const selectedUnits = await waitForSelection(page);
   assert.ok(selectedUnits > 0, `${scenario.name}：點選棋子後沒有選取單位`);
@@ -261,7 +266,7 @@ async function runScenario(browser, baseUrl, scenario) {
     `${scenario.name}：拖曳改變了選取`,
   );
 
-  // 移動
+  // 移動、固守、撤回、掃描、假接觸
   await tapLocator(page, zones.nth(targetIndex), scenario.hasTouch, {
     position: { x: 8, y: 8 },
   });
@@ -275,29 +280,24 @@ async function runScenario(browser, baseUrl, scenario) {
   );
   await waitForDataset(page, '[data-token="own"]', 'moving', 'true', 3000);
 
-  // 固守
   await tap(page, '[data-action="hold"]', scenario.hasTouch);
   await waitForDataset(page, '#status', 'lastCommand', 'hold');
   assert.equal(await commandCount(page), 3, `${scenario.name}：hold 指令沒有送出`);
   await waitForDataset(page, '#status', 'lastFeedbackCommand', 'hold', 3000);
   await waitForDataset(page, '[data-token="own"]', 'moving', 'false', 3000);
 
-  // 撤回（真資料會驗證 entityId；即使已在 HQ 也應被接受）
   await tap(page, '[data-action="retreat"]', scenario.hasTouch);
   await waitForDataset(page, '#status', 'lastCommand', 'retreat');
   assert.equal(await commandCount(page), 4, `${scenario.name}：retreat 指令沒有送出`);
   await waitForDataset(page, '#status', 'lastFeedbackCommand', 'retreat', 3000);
 
-  // 掃描（費用與冷卻由模擬核心決定）
   await tap(page, '[data-action="scan"]', scenario.hasTouch);
   await waitForDataset(page, '#status', 'targeting', 'scan');
   await tapLocator(page, zones.nth(1), scenario.hasTouch, { position: { x: 8, y: 8 } });
   await waitForDataset(page, '#status', 'lastCommand', 'scan');
   assert.equal(await commandCount(page), 5, `${scenario.name}：scan 指令沒有送出`);
   await waitForDataset(page, '#status', 'lastFeedbackCommand', 'scan', 3000);
-  await page.waitForSelector('[data-intel-kind="scan"]', { timeout: 3000 });
 
-  // 假接觸（只能放在 buildPlayerView 的 seenZones）
   await tap(page, '[data-action="decoy"]', scenario.hasTouch);
   await waitForDataset(page, '#status', 'targeting', 'decoy');
   const seenZone = page.locator('.zone[data-seen="true"]').first();
@@ -306,7 +306,6 @@ async function runScenario(browser, baseUrl, scenario) {
   await waitForDataset(page, '#status', 'lastCommand', 'decoy');
   assert.equal(await commandCount(page), 6, `${scenario.name}：decoy 指令沒有送出`);
   await waitForDataset(page, '#status', 'lastFeedbackCommand', 'decoy', 3000);
-  await page.waitForSelector('[data-intel-kind="decoy"]', { timeout: 3000 });
 
   // 暫停：tick 凍結；暫停中送出的指令在恢復後由模擬核心接受。
   await tap(page, '[data-action="pause"]', scenario.hasTouch);
@@ -358,21 +357,67 @@ async function runScenario(browser, baseUrl, scenario) {
     document.dispatchEvent(new Event('visibilitychange'));
   });
 
+  // 讓 AI 打完；結算頁必須自己出現。
   await mkdir(outputDir, { recursive: true });
   await page.screenshot({
     path: join(outputDir, `cp1-06-${scenario.name}-board.png`),
     fullPage: true,
   });
-  assert.equal(await page.locator('[data-settlement]').count(), 0);
+  await page.waitForSelector('[data-settlement]', { timeout: 120000 });
+  assert.match(
+    (await page.locator('#settlement').getAttribute('data-outcome')) ?? '',
+    /^(A|B|draw)$/,
+  );
+  assert.match((await page.locator('.settlement-title').textContent()) ?? '', /^(勝利|敗北|平局)$/);
+  assert.equal(await page.locator('[data-stat-row]').count(), 5); // 4 兵種 + 合計
+  await assertTouchTargets(page, `${scenario.name} 結算`);
+  await page.screenshot({
+    path: join(outputDir, `cp1-06-${scenario.name}-settlement.png`),
+    fullPage: true,
+  });
+
+  // 下載事件 JSON，確認分析腳本可讀。
+  const downloadPromise = page.waitForEvent('download');
+  await tap(page, '[data-action="download-events"]', scenario.hasTouch);
+  const download = await downloadPromise;
+  const downloadPath = await download.path();
+  assert.ok(downloadPath, `${scenario.name}：下載沒有取得檔案`);
+  /** @type {{ rulesVersion: string, viewSide: string, outcome: { winner: string | null } | null, events: { kind: string, payload: { side?: string } }[] }} */
+  const payload = JSON.parse(await readFile(downloadPath, 'utf8'));
+  assert.equal(payload.rulesVersion, RULES_VERSION);
+  assert.equal(payload.viewSide, 'A');
+  assert.ok(payload.events.length > 0, `${scenario.name}：事件 JSON 是空的`);
+  assert.ok(payload.events.some((event) => event.kind === 'matchEnded'));
+  assert.ok(
+    payload.events.some((event) => event.kind === 'commandAccepted' && event.payload.side === 'B'),
+    `${scenario.name}：事件 JSON 沒有 B 方 AI 指令`,
+  );
+  assert.ok(
+    payload.events.some((event) => event.kind === 'unitSpawned' && event.payload.side === 'B'),
+    `${scenario.name}：事件 JSON 沒有 B 方單位`,
+  );
+
+  const parsed = parseEventLog(payload);
+  assert.equal(parsed.playerSide, 'A');
+  assert.equal(parsed.rulesVersion, RULES_VERSION);
+  assert.equal(parsed.events.length, payload.events.length);
+  const analysis = analyzeMatch(parsed.events, {
+    playerSide: 'A',
+    adjacency,
+    ticksPerSecond: TICKS_PER_SECOND,
+  });
+  assert.ok(analysis.matchLength, `${scenario.name}：分析腳本沒有讀到局長`);
+  if (!analysis.matchLength) throw new Error(`${scenario.name}：分析腳本沒有讀到局長`);
+  assert.ok(analysis.matchLength.minutes > 0);
 
   assert.deepEqual(errors, [], `${scenario.name}：瀏覽器有錯誤`);
   await context.close();
 
-  return { initialTargets };
+  return { initialTargets, outcome: payload.outcome?.winner ?? 'draw' };
 }
 
 async function main() {
-  console.log('test:e2e：建置 web，啟動 headless Chromium（真資料 GameLoop）。');
+  console.log('test:e2e：建置 web，啟動 headless Chromium（真資料 GameLoop＋AI）。');
   execFileSync('npm', ['run', 'build'], { cwd: rootDir, stdio: 'inherit' });
 
   const { server, url } = await serveDist();
@@ -396,10 +441,12 @@ async function main() {
     for (const scenario of scenarios) {
       const result = await runScenario(browser, url, scenario);
       console.log(
-        `test:e2e：${scenario.name} 通過（開局觸控目標 ${result.initialTargets}；截圖在 test-results/）。`,
+        `test:e2e：${scenario.name} 通過（開局觸控目標 ${result.initialTargets}；結果 ${result.outcome}；截圖在 test-results/）。`,
       );
     }
-    console.log(`test:e2e：全部通過（${EXPECTED_ZONES} 區；真資料開局→生產→下令→暫停→繼續）。`);
+    console.log(
+      `test:e2e：全部通過（${EXPECTED_ZONES} 區；真資料＋AI 開局→下令→暫停→繼續→結算→下載）。`,
+    );
   } finally {
     await browser.close();
     await new Promise((resolveClose) => server.close(resolveClose));

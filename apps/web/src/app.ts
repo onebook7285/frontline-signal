@@ -148,7 +148,7 @@ function buildShell(root: HTMLElement): {
       <nav class="action-bar" id="action-bar" aria-label="指令"></nav>
       <footer class="session-bar" id="session-bar">
         <span>rulesVersion <strong data-field="rules-version"></strong> · seed <strong data-field="seed"></strong></span>
-        <span>AI 尚未接入；B 方目前不會行動。</span>
+        <span>B 方 AI v0（只讀自己的 PlayerView）。</span>
       </footer>
       <section class="settlement" id="settlement" hidden></section>
     </div>

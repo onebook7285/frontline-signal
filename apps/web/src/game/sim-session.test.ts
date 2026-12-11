@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { holdBody, moveBody, produceBody } from '../commands';
 import { SimSession } from './sim-session';
 
-function startSession(): SimSession {
-  const session = new SimSession(cp1Content, 7);
+function startSession(speed = 1): SimSession {
+  const session = new SimSession(cp1Content, 7, { speed });
   session.start();
   return session;
 }
 
-describe('SimSession（真資料）', () => {
+describe('SimSession（真資料＋AI）', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -55,7 +55,27 @@ describe('SimSession（真資料）', () => {
     expect(view.ownUnits[0]?.zone).toBe(
       cp1Content.map.spawns.find((spawn) => spawn.side === 'A')?.zone,
     );
-    expect(session.getEvents().some((event) => event.kind === 'unitSpawned')).toBe(true);
+    session.dispose();
+  });
+
+  it('B 方 AI 只靠自己的視圖就下令並生產', () => {
+    const session = startSession();
+    vi.advanceTimersByTime(6000);
+
+    const events = session.getEvents();
+    expect(
+      events.some((event) => event.kind === 'commandAccepted' && event.payload.side === 'B'),
+    ).toBe(true);
+    expect(events.some((event) => event.kind === 'unitSpawned' && event.payload.side === 'B')).toBe(
+      true,
+    );
+    session.dispose();
+  });
+
+  it('speed 參數會在同一個 interval 推進多個 tick', () => {
+    const session = startSession(20);
+    vi.advanceTimersByTime(100);
+    expect(session.getView().tick).toBe(20);
     session.dispose();
   });
 
