@@ -114,7 +114,11 @@ export type CommandRejectReason =
   | 'queueFull'
   | 'onCooldown'
   | 'decoyLimit'
-  | 'zoneNeverSeen';
+  | 'zoneNeverSeen'
+  /** 指令的 tick 不是這次 step 處理的 tick。 */
+  | 'wrongTick'
+  /** 掃描與假接觸由 CP1-04 實作；在那之前一律拒絕。 */
+  | 'notImplemented';
 
 // ─── 事件（§4.6） ───────────────────────────────────────────────
 
