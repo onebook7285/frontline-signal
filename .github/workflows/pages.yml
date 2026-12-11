@@ -1,0 +1,59 @@
+name: Pages
+
+# CP1-07：GitHub Pages 試玩版（https://onebook7285.github.io/frontline-signal/）。
+# push 到 main 與手動觸發時建置；只有 main 會發布（deploy job 的 if 條件），
+# 從其他分支手動觸發只跑 build，不會發布。
+# repo 設定由 owner 在第一次發布前完成：Pages 來源設為 GitHub Actions，
+# github-pages environment 的部署分支只允許 main。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同一時間只跑一份發布；不取消進行中的發布，避免 Pages 停在半套狀態。
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build:pages
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: apps/web/dist
+
+  deploy:
+    name: deploy
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # configure-pages 讀取 Pages 設定需要 pages 權限，所以放在 deploy job，build job 只留 contents: read。
+      - uses: actions/configure-pages@v5
+      - id: deployment
+        uses: actions/deploy-pages@v4

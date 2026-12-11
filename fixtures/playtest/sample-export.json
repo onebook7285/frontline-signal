@@ -1,0 +1,266 @@
+{
+  "schemaVersion": 1,
+  "rulesVersion": "cp1-greybox.1",
+  "exportedAtTick": 5400,
+  "viewSide": "A",
+  "outcome": {
+    "winner": "A",
+    "reason": "hqDestroyed",
+    "endedAtTick": 5400,
+    "decoyRecords": []
+  },
+  "submittedCommands": [],
+  "events": [
+    {
+      "tick": 1,
+      "id": 0,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 1,
+        "commandId": "A-1",
+        "command": {
+          "kind": "produce",
+          "payload": {
+            "unitType": "infantry"
+          }
+        }
+      }
+    },
+    {
+      "tick": 1,
+      "id": 1,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 1,
+        "commandId": "B-1",
+        "command": {
+          "kind": "produce",
+          "payload": {
+            "unitType": "infantry"
+          }
+        }
+      }
+    },
+    {
+      "tick": 51,
+      "id": 2,
+      "kind": "unitSpawned",
+      "payload": {
+        "entityId": 1,
+        "side": "A",
+        "unitType": "infantry",
+        "zone": "a-hq"
+      }
+    },
+    {
+      "tick": 51,
+      "id": 3,
+      "kind": "unitSpawned",
+      "payload": {
+        "entityId": 2,
+        "side": "B",
+        "unitType": "infantry",
+        "zone": "b-hq"
+      }
+    },
+    {
+      "tick": 300,
+      "id": 4,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "A-c1",
+        "zone": "mid-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 340,
+      "id": 5,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 2,
+        "commandId": "A-2",
+        "command": {
+          "kind": "move",
+          "payload": {
+            "entityIds": [1],
+            "zone": "a-l"
+          }
+        }
+      }
+    },
+    {
+      "tick": 360,
+      "id": 6,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 3,
+        "commandId": "A-3",
+        "command": {
+          "kind": "move",
+          "payload": {
+            "entityIds": [1],
+            "zone": "mid-l"
+          }
+        }
+      }
+    },
+    {
+      "tick": 600,
+      "id": 7,
+      "kind": "decoyPlaced",
+      "payload": {
+        "side": "A",
+        "decoyId": 1,
+        "contactId": "B-c1",
+        "zone": "b-r"
+      }
+    },
+    {
+      "tick": 600,
+      "id": 8,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "B-c1",
+        "zone": "b-r",
+        "size": "medium",
+        "isDecoy": true,
+        "decoyOwnerSide": "A"
+      }
+    },
+    {
+      "tick": 640,
+      "id": 9,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 2,
+        "commandId": "B-2",
+        "command": {
+          "kind": "scan",
+          "payload": {
+            "zone": "b-r"
+          }
+        }
+      }
+    },
+    {
+      "tick": 700,
+      "id": 10,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 3,
+        "commandId": "B-3",
+        "command": {
+          "kind": "move",
+          "payload": {
+            "entityIds": [2],
+            "zone": "b-hq"
+          }
+        }
+      }
+    },
+    {
+      "tick": 900,
+      "id": 11,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 4,
+        "commandId": "A-4",
+        "command": {
+          "kind": "scan",
+          "payload": {
+            "zone": "b-l"
+          }
+        }
+      }
+    },
+    {
+      "tick": 900,
+      "id": 12,
+      "kind": "scanStarted",
+      "payload": {
+        "side": "A",
+        "zone": "b-l",
+        "endsAtTick": 1000
+      }
+    },
+    {
+      "tick": 1000,
+      "id": 13,
+      "kind": "scanResolved",
+      "payload": {
+        "side": "A",
+        "zone": "b-l",
+        "confirmedCount": 1,
+        "decoysExposed": 0
+      }
+    },
+    {
+      "tick": 1100,
+      "id": 14,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 5,
+        "commandId": "A-5",
+        "command": {
+          "kind": "move",
+          "payload": {
+            "entityIds": [1],
+            "zone": "a-hq"
+          }
+        }
+      }
+    },
+    {
+      "tick": 1500,
+      "id": 15,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "B-c2",
+        "zone": "mid-r",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 1550,
+      "id": 16,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 4,
+        "commandId": "B-4",
+        "command": {
+          "kind": "move",
+          "payload": {
+            "entityIds": [2],
+            "zone": "mid-r"
+          }
+        }
+      }
+    },
+    {
+      "tick": 5400,
+      "id": 17,
+      "kind": "matchEnded",
+      "payload": {
+        "winner": "A",
+        "reason": "hqDestroyed"
+      }
+    }
+  ]
+}
