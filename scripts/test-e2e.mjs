@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // @ts-check
-/* global document */
+/* global document, getComputedStyle */
 // CP1-06：以 headless Chromium 對 packages/sim 的真資料 GameLoop 跑灰盒 smoke。
 // 目前覆蓋開局 → 生產 → 下令 → 暫停 → 繼續；結算與下載等 AI（#7）合併後補。
 
@@ -139,23 +139,38 @@ async function waitForSelection(page) {
  * @param {string} label
  */
 async function assertTouchTargets(page, label) {
-  const targets = page.locator('button:visible, [data-touch-target]:visible');
-  const count = await targets.count();
-  assert.ok(count > 0, `${label}：找不到任何觸控目標`);
-  for (let index = 0; index < count; index += 1) {
-    const target = targets.nth(index);
-    const box = await target.boundingBox();
-    assert.ok(box, `${label}：第 ${index + 1} 個觸控目標沒有 bounding box`);
+  // 一次 evaluate 內同步量測，避免 10 Hz 重繪讓 locator 在兩次呼叫之間失效。
+  const targets = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('button, [data-touch-target]'))
+      .filter((element) => {
+        const style = getComputedStyle(element);
+        return (
+          style.display !== 'none' &&
+          style.visibility !== 'hidden' &&
+          element.getClientRects().length > 0
+        );
+      })
+      .map((element) => {
+        const box = element.getBoundingClientRect();
+        const text = (element.getAttribute('aria-label') ?? element.textContent ?? '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 40);
+        return { label: text || element.tagName, width: box.width, height: box.height };
+      }),
+  );
+  assert.ok(targets.length > 0, `${label}：找不到任何觸控目標`);
+  targets.forEach((target, index) => {
     assert.ok(
-      box.width >= 44,
-      `${label}：第 ${index + 1} 個觸控目標寬度 ${box.width.toFixed(1)}px < 44px`,
+      target.width >= 44,
+      `${label}：第 ${index + 1} 個觸控目標「${target.label}」寬度 ${target.width.toFixed(1)}px < 44px`,
     );
     assert.ok(
-      box.height >= 44,
-      `${label}：第 ${index + 1} 個觸控目標高度 ${box.height.toFixed(1)}px < 44px`,
+      target.height >= 44,
+      `${label}：第 ${index + 1} 個觸控目標「${target.label}」高度 ${target.height.toFixed(1)}px < 44px`,
     );
-  }
-  return count;
+  });
+  return targets.length;
 }
 
 /**

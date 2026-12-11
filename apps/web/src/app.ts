@@ -226,6 +226,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
   const unitNames = new Map(content.units.units.map((unit) => [unit.id, unit.name]));
   const ticksPerSecond = content.rules.ticksPerSecond;
   const { elements, actionButtons } = buildShell(root);
+  let lastBoardSignature = '';
 
   const board: Board = createBoard(content, {
     onToken: (entityIds) => handleToken(entityIds),
@@ -267,6 +268,62 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     return remainingTicks <= 0
       ? '就緒'
       : `冷卻 ${ticksToSeconds(remainingTicks, ticksPerSecond)} 秒`;
+  }
+
+  /** 棋盤內容的簽章；tick 本身不算，倒數交給 board.updateTiming。 */
+  function boardSignature(view: PlayerView<PlayerSide>): string {
+    return JSON.stringify({
+      ownUnits: view.ownUnits.map((unit) => [
+        unit.entityId,
+        unit.unitType,
+        unit.zone,
+        unit.hpTenths,
+        unit.order,
+        unit.movement?.nextZone ?? null,
+        unit.movement?.destination ?? null,
+      ]),
+      enemyUnits: view.enemyUnits.map((unit) => [
+        unit.markerId,
+        unit.unitType,
+        unit.zone,
+        unit.hpPercent,
+      ]),
+      contacts: view.contacts.map((contact) => [
+        contact.contactId,
+        contact.zone,
+        contact.size,
+        contact.scanVerdict,
+      ]),
+      lastKnown: view.lastKnown.map((marker) => [
+        marker.markerId,
+        marker.zone,
+        marker.lastSeenTick,
+      ]),
+      ownDecoys: view.ownDecoys.map((decoy) => [
+        decoy.decoyId,
+        decoy.zone,
+        decoy.placedAtTick,
+        decoy.expiresAtTick,
+      ]),
+      seenZones: view.seenZones,
+      supplyNodes: view.supplyNodes.map((node) => [
+        node.nodeId,
+        node.owner,
+        node.capture?.side ?? null,
+        node.capture?.progressTicks ?? null,
+      ]),
+      structures: view.structures.map((structure) => [
+        structure.structureId,
+        structure.side,
+        structure.zone,
+        structure.hpPercent,
+      ]),
+      scan: view.intel.scan.active.map((scan) => [scan.zone, scan.endsAtTick]),
+      decoyActive: view.intel.decoy.activeCount,
+      selected: [...state.selected].sort((left, right) => left - right),
+      targeting: state.targeting,
+      outcome: view.outcome,
+    });
   }
 
   function submit(body: CommandBody<PlayerSide>, notice: string): void {
@@ -538,7 +595,13 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     elements.productionMeta.textContent = `佇列 ${view.productionQueue.length}/${content.rules.productionQueueLimit} · 補給 ${view.supply}`;
     elements.sessionBar.hidden = outcome !== null;
 
-    board.update(view, { selected: state.selected, targeting: state.targeting });
+    const signature = boardSignature(view);
+    if (signature !== lastBoardSignature) {
+      lastBoardSignature = signature;
+      board.update(view, { selected: state.selected, targeting: state.targeting });
+    } else {
+      board.updateTiming(view);
+    }
 
     for (const [action, button] of actionButtons) {
       const disabled =
