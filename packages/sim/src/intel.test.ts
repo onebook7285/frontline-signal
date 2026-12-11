@@ -2,8 +2,9 @@ import { cp1Content } from '@frontline-signal/content';
 import { describe, expect, it } from 'vitest';
 import { buildPlayerView, createVisibility } from './intel';
 import { command, placeUnit } from './test-helpers';
+import { deriveMatchStats } from './stats';
 import { step } from './step';
-import { createWorld } from './world';
+import { createWorld, type WorldState } from './world';
 
 describe('情報層', () => {
   it('掃描相鄰敵軍後提供已確認視圖，不暴露真實 ID', () => {
@@ -183,8 +184,7 @@ it('50 種種子每 tick 不暴露隱藏敵軍的 ID、兵種或 HP', () => {
   }
 });
 
-it('誘餌零傷害、零占點、零擊毀計數、零補給', async () => {
-  const { deriveMatchStats } = await import('./stats');
+function decoyScenario() {
   let world = placeUnit(createWorld(cp1Content, 7), {
     side: 'A',
     unitType: 'infantry',
@@ -201,7 +201,7 @@ it('誘餌零傷害、零占點、零擊毀計數、零補給', async () => {
     createVisibility,
   ).world;
   expect(buildPlayerView(world, 'A').contacts).toHaveLength(1);
-  const baseline = { ...world, intel: { ...world.intel, decoys: [] } };
+  const baseline: WorldState = { ...world, intel: { ...world.intel, decoys: [] } };
   let withDecoy = world;
   let withoutDecoy = baseline;
   const events = [];
@@ -211,15 +211,28 @@ it('誘餌零傷害、零占點、零擊毀計數、零補給', async () => {
     events.push(...actual.events);
     withoutDecoy = step(withoutDecoy, [], createVisibility).world;
   }
+  return { withDecoy, withoutDecoy, events };
+}
+it('誘餌零傷害', () => {
+  const { withDecoy, withoutDecoy } = decoyScenario();
   expect(withDecoy.structures).toEqual(withoutDecoy.structures);
   expect(withDecoy.units).toEqual(withoutDecoy.units);
+  expect(withDecoy.units[0]?.hpTenths).toBe(1000);
+});
+it('誘餌零占點', () => {
+  const { withDecoy, withoutDecoy } = decoyScenario();
   expect(withDecoy.nodes).toEqual(withoutDecoy.nodes);
   expect(withDecoy.nodes.find((n) => n.zone === 'mid-l')?.owner).toBe('A');
-  expect(withDecoy.units[0]?.hpTenths).toBe(1000);
-  expect(withDecoy.sides.A.supply).toBe(withoutDecoy.sides.A.supply);
-  expect(withDecoy.sides.B.supply).toBe(withoutDecoy.sides.B.supply);
+});
+it('誘餌零擊毀計數', () => {
+  const { events } = decoyScenario();
   expect(deriveMatchStats(events).sides.A.kills).toEqual({});
   expect(deriveMatchStats(events).sides.B.kills).toEqual({});
+});
+it('誘餌零補給', () => {
+  const { withDecoy, withoutDecoy, events } = decoyScenario();
+  expect(withDecoy.sides.A.supply).toBe(withoutDecoy.sides.A.supply);
+  expect(withDecoy.sides.B.supply).toBe(withoutDecoy.sides.B.supply);
   expect(deriveMatchStats(events).sides.A.bonusSupply).toBe(0);
 });
 
@@ -303,6 +316,15 @@ it('50 種種子的雙方視圖逐 tick 只含實際確認的敵軍屬性', asyn
         const confirmed = world.units.filter(
           (u) => u.side !== side && visibility.isConfirmed(side, u.entityId),
         );
+        const altered: WorldState = {
+          ...world,
+          units: world.units.map((u) =>
+            u.side !== side && !visibility.isConfirmed(side, u.entityId)
+              ? { ...u, unitType: u.unitType === 'armor' ? 'infantry' : 'armor', hpTenths: 777 }
+              : u,
+          ),
+        };
+        expect(buildPlayerView(altered, side)).toEqual(view);
         const actual = view.enemyUnits.map((u) => `${u.zone}:${u.unitType}:${u.hpPercent}`).sort();
         const expected = confirmed
           .map(
