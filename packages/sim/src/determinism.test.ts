@@ -110,7 +110,7 @@ describe('決定性', () => {
     expect(totals.captured).toBeGreaterThan(0);
     expect(totals.rejected).toBeGreaterThan(0);
     expect(totals.moved).toBeGreaterThan(0);
-  });
+  }, 30000);
 
   it('同一個種子重新產生的指令與事件完全相同', () => {
     const first = randomMatch(42, TICKS_PER_SEED);

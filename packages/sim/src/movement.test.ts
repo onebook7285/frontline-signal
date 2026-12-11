@@ -263,7 +263,6 @@ describe('指令驗證', () => {
       [3, 'unknownZone'],
       [3, 'duplicateSeq'],
       [4, 'invalidPayload'],
-      [6, 'notImplemented'],
       // 依 (tick, side, seq) 排序，tick 2 的指令排在最後。
       [5, 'wrongTick'],
     ]);

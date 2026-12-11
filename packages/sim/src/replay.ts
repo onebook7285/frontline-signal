@@ -22,7 +22,7 @@ export interface ReplayOptions {
 export function runReplay(
   content: ContentBundle,
   replay: Replay,
-  visibility: Visibility,
+  visibility: Visibility | ((world: WorldState) => Visibility),
   options: ReplayOptions = {},
 ): ReplayResult {
   if (replay.rulesVersion !== content.rules.rulesVersion) {
