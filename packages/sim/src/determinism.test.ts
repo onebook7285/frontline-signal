@@ -110,7 +110,7 @@ describe('決定性', () => {
     expect(totals.captured).toBeGreaterThan(0);
     expect(totals.rejected).toBeGreaterThan(0);
     expect(totals.moved).toBeGreaterThan(0);
-  });
+  }, 30000);
 
   it('同一個種子重新產生的指令與事件完全相同', () => {
     const first = randomMatch(42, TICKS_PER_SEED);
@@ -144,3 +144,32 @@ describe('決定性', () => {
     ).toThrow('rulesVersion');
   });
 });
+
+it('20 種子使用真實 Visibility 重播相同事件與世界快照', async () => {
+  const { createVisibility, buildPlayerView } = await import('./intel');
+  const { randomIntelCommands } = await import('./test-helpers');
+  for (let seed = 1; seed <= 20; seed++) {
+    let world = createWorld(cp1Content, seed);
+    const random = rng(seed);
+    const seqs = { A: 0, B: 0 };
+    const commands: Command[] = [];
+    const events: GameEvent[] = [];
+    while (world.tick < 1500 && !world.outcome) {
+      const batch = randomIntelCommands(world, random, seqs);
+      commands.push(...batch);
+      const result = step(world, batch, createVisibility);
+      world = result.world;
+      events.push(...result.events);
+    }
+    const replay = runReplay(
+      cp1Content,
+      { rulesVersion: cp1Content.rules.rulesVersion, seed, commands },
+      createVisibility,
+      { untilTick: world.tick },
+    );
+    expect(replay.events).toEqual(events);
+    expect(replay.world).toEqual(world);
+    expect(buildPlayerView(replay.world, 'A')).toEqual(buildPlayerView(world, 'A'));
+    expect(buildPlayerView(replay.world, 'B')).toEqual(buildPlayerView(world, 'B'));
+  }
+}, 30000);

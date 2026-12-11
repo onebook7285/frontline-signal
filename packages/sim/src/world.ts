@@ -2,6 +2,7 @@
 // WorldState 是純資料：step 不會修改傳入的 world，而是回傳新的 world。
 // 規則數值一律來自 packages/content；程式不寫死區、節點或建築 ID。
 
+import { createIntel, type IntelState } from './intel';
 import type { ContentBundle, UnitDef } from '@frontline-signal/content';
 import type {
   EntityId,
@@ -93,6 +94,7 @@ export interface WorldState {
   readonly nodes: readonly NodeState[];
   /** 對局進行中為 null。 */
   readonly outcome: WorldOutcome | null;
+  readonly intel: IntelState;
 }
 
 /** 建立開局世界。seed 記錄在 world 與回放中；CP1-03 的規則本身沒有隨機成分。 */
@@ -104,6 +106,15 @@ export function createWorld(content: ContentBundle, seed: number): WorldState {
     queue: [],
     usedSeqs: [],
   });
+  const structures = [...content.map.structures]
+    .sort((a, b) => compareStrings(a.id, b.id))
+    .map((structure) => ({
+      structureId: structure.id,
+      structureType: structure.type,
+      side: structure.side,
+      zone: structure.zone,
+      hpTenths: index.structureType(structure.type).hpTenths,
+    }));
   return {
     content,
     rulesVersion: content.rules.rulesVersion,
@@ -114,15 +125,8 @@ export function createWorld(content: ContentBundle, seed: number): WorldState {
     nextOrderId: 1,
     sides: { A: side(), B: side() },
     units: [],
-    structures: [...content.map.structures]
-      .sort((a, b) => compareStrings(a.id, b.id))
-      .map((structure) => ({
-        structureId: structure.id,
-        structureType: structure.type,
-        side: structure.side,
-        zone: structure.zone,
-        hpTenths: index.structureType(structure.type).hpTenths,
-      })),
+    structures,
+    intel: createIntel({ structures }),
     nodes: [...content.map.supplyNodes]
       .sort((a, b) => compareStrings(a.id, b.id))
       .map((node) => ({ nodeId: node.id, zone: node.zone, owner: null, capture: null })),

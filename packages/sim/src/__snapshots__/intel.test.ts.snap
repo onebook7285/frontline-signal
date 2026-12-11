@@ -1,0 +1,301 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`種子與指令的 PlayerView fixture 11 1`] = `
+{
+  "commands": [],
+  "seed": 11,
+  "view": {
+    "contacts": [],
+    "enemyUnits": [],
+    "intel": {
+      "decoy": {
+        "activeCount": 0,
+        "cooldownRemainingTicks": 0,
+        "maxActive": 2,
+      },
+      "scan": {
+        "active": [],
+        "cooldownRemainingTicks": 0,
+      },
+    },
+    "lastKnown": [],
+    "outcome": null,
+    "ownDecoys": [],
+    "ownUnits": [],
+    "population": {
+      "cap": 30,
+      "used": 0,
+    },
+    "productionQueue": [],
+    "rulesVersion": "cp1-greybox.1",
+    "seenZones": [
+      "a-hq",
+      "a-l",
+    ],
+    "side": "A",
+    "structures": [
+      {
+        "hpPercent": 100,
+        "side": "A",
+        "structureId": "hq-a",
+        "structureType": "hq",
+        "zone": "a-hq",
+      },
+      {
+        "hpPercent": null,
+        "side": "B",
+        "structureId": "hq-b",
+        "structureType": "hq",
+        "zone": "b-hq",
+      },
+      {
+        "hpPercent": 100,
+        "side": "A",
+        "structureId": "outpost-a",
+        "structureType": "outpost",
+        "zone": "a-l",
+      },
+      {
+        "hpPercent": null,
+        "side": "B",
+        "structureId": "outpost-b",
+        "structureType": "outpost",
+        "zone": "b-r",
+      },
+    ],
+    "supply": 120,
+    "supplyNodes": [
+      {
+        "capture": null,
+        "nodeId": "node-mid-l",
+        "owner": null,
+        "zone": "mid-l",
+      },
+      {
+        "capture": null,
+        "nodeId": "node-mid-r",
+        "owner": null,
+        "zone": "mid-r",
+      },
+    ],
+    "tick": 2,
+  },
+}
+`;
+
+exports[`種子與指令的 PlayerView fixture 12 1`] = `
+{
+  "commands": [
+    {
+      "commandId": "A-1",
+      "kind": "scan",
+      "payload": {
+        "zone": "mid-l",
+      },
+      "seq": 1,
+      "side": "A",
+      "tick": 1,
+    },
+  ],
+  "seed": 12,
+  "view": {
+    "contacts": [],
+    "enemyUnits": [],
+    "intel": {
+      "decoy": {
+        "activeCount": 0,
+        "cooldownRemainingTicks": 0,
+        "maxActive": 2,
+      },
+      "scan": {
+        "active": [
+          {
+            "endsAtTick": 101,
+            "zone": "mid-l",
+          },
+        ],
+        "cooldownRemainingTicks": 449,
+      },
+    },
+    "lastKnown": [],
+    "outcome": null,
+    "ownDecoys": [],
+    "ownUnits": [],
+    "population": {
+      "cap": 30,
+      "used": 0,
+    },
+    "productionQueue": [],
+    "rulesVersion": "cp1-greybox.1",
+    "seenZones": [
+      "a-hq",
+      "a-l",
+      "mid-l",
+    ],
+    "side": "A",
+    "structures": [
+      {
+        "hpPercent": 100,
+        "side": "A",
+        "structureId": "hq-a",
+        "structureType": "hq",
+        "zone": "a-hq",
+      },
+      {
+        "hpPercent": null,
+        "side": "B",
+        "structureId": "hq-b",
+        "structureType": "hq",
+        "zone": "b-hq",
+      },
+      {
+        "hpPercent": 100,
+        "side": "A",
+        "structureId": "outpost-a",
+        "structureType": "outpost",
+        "zone": "a-l",
+      },
+      {
+        "hpPercent": null,
+        "side": "B",
+        "structureId": "outpost-b",
+        "structureType": "outpost",
+        "zone": "b-r",
+      },
+    ],
+    "supply": 100,
+    "supplyNodes": [
+      {
+        "capture": null,
+        "nodeId": "node-mid-l",
+        "owner": null,
+        "zone": "mid-l",
+      },
+      {
+        "capture": null,
+        "nodeId": "node-mid-r",
+        "owner": null,
+        "zone": "mid-r",
+      },
+    ],
+    "tick": 2,
+  },
+}
+`;
+
+exports[`種子與指令的 PlayerView fixture 13 1`] = `
+{
+  "commands": [
+    {
+      "commandId": "B-1",
+      "kind": "decoy",
+      "payload": {
+        "zone": "b-r",
+      },
+      "seq": 1,
+      "side": "B",
+      "tick": 1,
+    },
+    {
+      "commandId": "A-1",
+      "kind": "scan",
+      "payload": {
+        "zone": "b-r",
+      },
+      "seq": 1,
+      "side": "A",
+      "tick": 2,
+    },
+  ],
+  "seed": 13,
+  "view": {
+    "contacts": [
+      {
+        "contactId": "a-c1",
+        "scanVerdict": "noEntity",
+        "size": "medium",
+        "zone": "b-r",
+      },
+    ],
+    "enemyUnits": [],
+    "intel": {
+      "decoy": {
+        "activeCount": 0,
+        "cooldownRemainingTicks": 0,
+        "maxActive": 2,
+      },
+      "scan": {
+        "active": [
+          {
+            "endsAtTick": 102,
+            "zone": "b-r",
+          },
+        ],
+        "cooldownRemainingTicks": 450,
+      },
+    },
+    "lastKnown": [],
+    "outcome": null,
+    "ownDecoys": [],
+    "ownUnits": [],
+    "population": {
+      "cap": 30,
+      "used": 0,
+    },
+    "productionQueue": [],
+    "rulesVersion": "cp1-greybox.1",
+    "seenZones": [
+      "a-hq",
+      "a-l",
+      "b-r",
+    ],
+    "side": "A",
+    "structures": [
+      {
+        "hpPercent": 100,
+        "side": "A",
+        "structureId": "hq-a",
+        "structureType": "hq",
+        "zone": "a-hq",
+      },
+      {
+        "hpPercent": null,
+        "side": "B",
+        "structureId": "hq-b",
+        "structureType": "hq",
+        "zone": "b-hq",
+      },
+      {
+        "hpPercent": 100,
+        "side": "A",
+        "structureId": "outpost-a",
+        "structureType": "outpost",
+        "zone": "a-l",
+      },
+      {
+        "hpPercent": 100,
+        "side": "B",
+        "structureId": "outpost-b",
+        "structureType": "outpost",
+        "zone": "b-r",
+      },
+    ],
+    "supply": 100,
+    "supplyNodes": [
+      {
+        "capture": null,
+        "nodeId": "node-mid-l",
+        "owner": null,
+        "zone": "mid-l",
+      },
+      {
+        "capture": null,
+        "nodeId": "node-mid-r",
+        "owner": null,
+        "zone": "mid-r",
+      },
+    ],
+    "tick": 2,
+  },
+}
+`;
