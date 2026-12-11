@@ -30,6 +30,8 @@
 | `npm run verify` | lint＋typecheck＋workflow 與 schema 檢查＋單元測試（PR 必過） |
 | `npm run test:e2e` | 瀏覽器 smoke（CP1-06 合併前是空殼，只印略過訊息；成功結束不代表測試通過） |
 | `npm run build` | 產出靜態檔 |
+| `npm run build:pages` | 以 GitHub Pages 子路徑 `/frontline-signal/` 建置試玩版（`pages.yml` 與本機驗證共用） |
+| `npm run analyze:playtest` | 試玩指標分析：`npm run analyze:playtest -- <事件紀錄.json>…`（情報影響部署、欺敵有效、局長） |
 
 ## 公開 repo 規則
 
