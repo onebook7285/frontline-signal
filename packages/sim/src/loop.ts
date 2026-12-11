@@ -17,7 +17,10 @@ export interface GameLoop {
   advance(): readonly GameEvent[];
 }
 
-export function createGameLoop(initial: WorldState, visibility: Visibility): GameLoop {
+export function createGameLoop(
+  initial: WorldState,
+  visibility: Visibility | ((world: WorldState) => Visibility),
+): GameLoop {
   let world = initial;
   let paused = false;
   let pending: Command[] = [];

@@ -30,3 +30,6 @@ export { createGameLoop } from './loop';
 export type { GameLoop } from './loop';
 
 export const SIM_PACKAGE = '@frontline-signal/sim';
+
+export { buildPlayerView, createVisibility } from './intel';
+export type { IntelState } from './intel';
