@@ -127,9 +127,8 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
     if (threatened.length === 0) return null;
 
     const home = ownHqZone(view);
-    threatened.sort(
-      (a, b) => (home === null ? 0 : distance(home, a) - distance(home, b)) || compareStrings(a, b),
-    );
+    const homeDistance = (zone: ZoneId): number => (home === null ? 0 : distance(home, zone));
+    threatened.sort((a, b) => homeDistance(a) - homeDistance(b) || compareStrings(a, b));
 
     const scanAvailable =
       view.intel.scan.cooldownRemainingTicks === 0 && budget.supply >= content.intel.scan.cost;
@@ -185,9 +184,8 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
       .filter((unit) => headingTo(unit) !== target)
       .map((unit) => unit.entityId)
       .sort((a, b) => a - b);
-    return movers.length === 0
-      ? []
-      : [{ kind: 'move', payload: { entityIds: movers, zone: target } }];
+    if (movers.length === 0) return [];
+    return [{ kind: 'move', payload: { entityIds: movers, zone: target } }];
   }
 
   function expand(view: PlayerView<S>): CommandBody<S>[] {
