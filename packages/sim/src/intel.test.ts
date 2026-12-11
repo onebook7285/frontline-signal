@@ -471,3 +471,18 @@ it('自然到期前一 tick 識破，掃描方仍看到完整 20 tick 的無實�
   world = step(world, [], createVisibility).world;
   expect(buildPlayerView(world, 'A').contacts).toHaveLength(0);
 });
+
+it('真實 Visibility：火砲選建築不優先同區，先打 HP 較低的相鄰前哨', () => {
+  let world = placeUnit(createWorld(cp1Content, 20), {
+    side: 'A',
+    unitType: 'artillery',
+    zone: 'b-hq',
+  }).world;
+  for (let i = 0; i < 10; i++) world = step(world, [], createVisibility).world;
+  expect(world.structures.find((structure) => structure.structureId === 'hq-b')?.hpTenths).toBe(
+    15000,
+  );
+  expect(
+    world.structures.find((structure) => structure.structureId === 'outpost-b')?.hpTenths,
+  ).toBe(3670);
+});
