@@ -1,3 +1,4 @@
+import { copyIntel, executeIntel, updateIntel, validateIntel, type IntelState } from './intel';
 // step：固定 10 Hz 的一個 tick（cp1-intel-greybox §3、§4.1、§4.2、§4.4）。
 //
 // 一個 tick 的處理順序：
@@ -63,7 +64,7 @@ const SIDE_ORDER: readonly Side[] = ['A', 'B'];
 export function step(
   world: WorldState,
   commands: readonly Command[],
-  visibility: Visibility,
+  visibility: Visibility | ((world: WorldState) => Visibility),
 ): StepResult {
   return new TickRunner(world, visibility).run(commands);
 }
@@ -81,10 +82,12 @@ class TickRunner {
   private nodes: NodeState[];
   private outcome: WorldOutcome | null;
   private readonly world: WorldState;
-  private readonly visibility: Visibility;
+  private readonly visibility: Visibility | ((world: WorldState) => Visibility);
+  private readonly intel: IntelState;
 
-  constructor(world: WorldState, visibility: Visibility) {
+  constructor(world: WorldState, visibility: Visibility | ((world: WorldState) => Visibility)) {
     this.world = world;
+    this.intel = copyIntel(world.intel);
     this.visibility = visibility;
     this.index = indexContent(world.content);
     this.tick = world.outcome ? world.tick : world.tick + 1;
@@ -109,13 +112,16 @@ class TickRunner {
       for (const command of sorted) this.reject(command, 'matchEnded');
       return { world: this.snapshot(), events: this.events };
     }
+    updateIntel(this.snapshot(), this.emit.bind(this));
     for (const command of sorted) this.applyCommand(command);
     this.produce();
     this.move();
+    updateIntel(this.snapshot(), this.emit.bind(this));
     if (this.tick % this.rules.combatIntervalTicks === 0) this.fight();
     this.capture();
     if (this.tick % this.rules.income.intervalTicks === 0) this.payIncome();
     this.checkEnd();
+    updateIntel(this.snapshot(), this.emit.bind(this), true);
     return { world: this.snapshot(), events: this.events };
   }
 
@@ -137,6 +143,7 @@ class TickRunner {
       structures: this.structures,
       nodes: this.nodes,
       outcome: this.outcome,
+      intel: this.intel,
     };
   }
 
@@ -209,7 +216,7 @@ class TickRunner {
       }
       case 'scan':
       case 'decoy':
-        return 'notImplemented';
+        return validateIntel(this.snapshot(), command.side, command.kind, command.payload.zone);
       default:
         return 'invalidPayload';
     }
@@ -283,6 +290,13 @@ class TickRunner {
       }
       case 'scan':
       case 'decoy':
+        this.sides[command.side].supply -= executeIntel(
+          this.snapshot(),
+          command.side,
+          command.kind,
+          command.payload.zone,
+          this.emit.bind(this),
+        );
         return;
     }
   }
@@ -516,7 +530,10 @@ class TickRunner {
     return (
       def.attackRange === 'sameAndAdjacentConfirmed' &&
       this.index.isAdjacent(attacker.zone, enemy.zone) &&
-      this.visibility.isConfirmed(attacker.side, enemy.entityId)
+      (typeof this.visibility === 'function'
+        ? this.visibility(this.snapshot())
+        : this.visibility
+      ).isConfirmed(attacker.side, enemy.entityId)
     );
   }
 

@@ -134,3 +134,42 @@ export function rng(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** 每 tick 產生可重播的隨機指令；以現有己方單位和曾見區提高有效指令比例。 */
+export function randomIntelCommands(
+  world: WorldState,
+  random: () => number,
+  seqs: Record<Side, number>,
+): Command[] {
+  const tick = world.tick + 1;
+  const result: Command[] = [];
+  const pick = <T>(values: readonly T[]): T | undefined =>
+    values[Math.floor(random() * values.length)];
+  const zones = world.content.map.zones.map((z) => z.id);
+  for (const side of ['A', 'B'] as const) {
+    if (random() >= 0.2) continue;
+    const own = world.units.filter((u) => u.side === side);
+    const unit = pick(own);
+    const roll = random();
+    let body: CommandBody<typeof side>;
+    if (roll < 0.3 || !unit) {
+      body = { kind: 'produce', payload: { unitType: pick(world.content.units.units)?.id ?? '' } };
+    } else if (roll < 0.62) {
+      body = {
+        kind: 'move',
+        payload: { entityIds: [unit.entityId as EntityId<typeof side>], zone: pick(zones) ?? '' },
+      };
+    } else if (roll < 0.7) {
+      body = { kind: 'hold', payload: { entityIds: [unit.entityId as EntityId<typeof side>] } };
+    } else if (roll < 0.78) {
+      body = { kind: 'retreat', payload: { entityIds: [unit.entityId as EntityId<typeof side>] } };
+    } else if (roll < 0.89) {
+      body = { kind: 'scan', payload: { zone: pick(zones) ?? '' } };
+    } else {
+      body = { kind: 'decoy', payload: { zone: pick(world.intel.sides[side].seenZones) ?? '' } };
+    }
+    const seq = ++seqs[side];
+    result.push(command(tick, side, seq, body));
+  }
+  return result;
+}
