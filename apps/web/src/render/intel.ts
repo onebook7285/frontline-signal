@@ -27,8 +27,8 @@ export function intelPillWidth(label: string): number {
   return Math.max(30, label.length * 10 + 8);
 }
 
-/** `+N` 丸子至少要有這麼寬，才能容納到三位數的隱藏數量。 */
-export const INTEL_OVERFLOW_WIDTH = 38;
+/** `+N` 丸子至少要有這麼寬，才能容納到三位數的隱藏數量（`+100`）。 */
+export const INTEL_OVERFLOW_WIDTH = 48;
 
 /**
  * 把情報丸子排進單一列；若放不下，保留空間給 `+N`，保證至少有一個
