@@ -150,7 +150,12 @@ export function executeIntel(
     emit('scanStarted', { side, zone, endsAtTick: world.tick + rules.scan.revealTicks });
     let count = 0;
     for (const d of intel.decoys)
-      if (d.owner !== side && d.zone === zone && d.exposedAtTick === null) {
+      if (
+        d.owner !== side &&
+        d.zone === zone &&
+        world.tick < d.expiresAtTick &&
+        d.exposedAtTick === null
+      ) {
         expose(d, world.tick, emit);
         count++;
       }
@@ -274,6 +279,7 @@ export function updateIntel(world: WorldState, emit: Emit, lifecycle = false): v
     for (const d of intel.decoys)
       if (
         d.owner !== side &&
+        world.tick < d.expiresAtTick &&
         d.exposedAtTick === null &&
         state.scans.some((s) => s.zone === d.zone)
       )
@@ -332,8 +338,8 @@ export function buildPlayerView<S extends Side>(world: WorldState, side: S): Pla
         order: u.order,
         movement: u.movement
           ? {
-              nextZone: u.movement.path[0]!,
-              destination: u.movement.path[u.movement.path.length - 1]!,
+              nextZone: u.movement.path[0] ?? u.zone,
+              destination: u.movement.path[u.movement.path.length - 1] ?? u.zone,
               arrivesAtTick: u.movement.arrivesAtTick,
             }
           : null,
