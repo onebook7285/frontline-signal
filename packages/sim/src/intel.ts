@@ -37,6 +37,8 @@ interface Decoy {
   placedAtTick: number;
   expiresAtTick: number;
   exposedAtTick: number | null;
+  shown: boolean;
+  renewOnShow: boolean;
 }
 interface IntelSide {
   nextContact: number;
@@ -156,7 +158,7 @@ export function executeIntel(
         world.tick < d.expiresAtTick &&
         d.exposedAtTick === null
       ) {
-        expose(d, world.tick, emit);
+        expose(d, world.tick, emit, intel);
         count++;
       }
     emit('scanResolved', {
@@ -176,6 +178,8 @@ export function executeIntel(
     placedAtTick: world.tick,
     expiresAtTick: world.tick + rules.decoy.lifetimeTicks,
     exposedAtTick: null,
+    shown: false,
+    renewOnShow: false,
   };
   intel.decoys.push(d);
   emit('decoyPlaced', {
@@ -184,17 +188,15 @@ export function executeIntel(
     contactId: d.contactId,
     zone,
   } as GameEventPayloads['decoyPlaced']);
-  emit('contactAppeared', {
-    viewerSide: opponent(side),
-    contactId: d.contactId,
-    zone,
-    size: rules.decoy.displaySize,
-    isDecoy: true,
-    decoyOwnerSide: side,
-  } as GameEventPayloads['contactAppeared']);
   return rules.decoy.cost;
 }
-function expose(d: Decoy, tick: number, emit: Emit): void {
+function renewContact(d: Decoy, intel: IntelState): void {
+  if (!d.renewOnShow) return;
+  d.contactId = contactId(intel, opponent(d.owner));
+  d.renewOnShow = false;
+}
+function expose(d: Decoy, tick: number, emit: Emit, intel: IntelState): void {
+  renewContact(d, intel);
   d.exposedAtTick = tick;
   emit('decoyExposed', {
     side: d.owner,
@@ -276,30 +278,35 @@ export function updateIntel(world: WorldState, emit: Emit, lifecycle = false): v
         } as GameEventPayloads['contactAppeared']);
     }
     state.contacts = next;
-    for (const d of intel.decoys)
+    for (const d of intel.decoys) {
+      if (d.owner === side) continue;
       if (
-        d.owner !== side &&
         world.tick < d.expiresAtTick &&
         d.exposedAtTick === null &&
         state.scans.some((s) => s.zone === d.zone)
       )
-        expose(d, world.tick, emit);
-  }
-  if (lifecycle)
-    for (const d of intel.decoys) {
-      const clearTick =
+        expose(d, world.tick, emit, intel);
+      const shown =
         d.exposedAtTick === null
-          ? d.expiresAtTick
-          : d.exposedAtTick + rules.scan.exposedDecoyMarkerTicks;
-      if (world.tick === clearTick)
-        emit('contactCleared', {
-          viewerSide: opponent(d.owner),
+          ? world.tick < d.expiresAtTick && adjacent.has(d.zone) && !confirmedZones.has(d.zone)
+          : world.tick < d.exposedAtTick + rules.scan.exposedDecoyMarkerTicks;
+      if (shown !== d.shown) {
+        if (shown) renewContact(d, intel);
+        emit(shown ? 'contactAppeared' : 'contactCleared', {
+          viewerSide: side,
           contactId: d.contactId,
           zone: d.zone,
           size: rules.decoy.displaySize,
           isDecoy: true,
           decoyOwnerSide: d.owner,
-        } as GameEventPayloads['contactCleared']);
+        } as GameEventPayloads['contactAppeared']);
+        d.shown = shown;
+        if (!shown) d.renewOnShow = true;
+      }
+    }
+  }
+  if (lifecycle)
+    for (const d of intel.decoys) {
       if (world.tick === d.expiresAtTick)
         emit('decoyExpired', {
           side: d.owner,
@@ -369,13 +376,7 @@ export function buildPlayerView<S extends Side>(world: WorldState, side: S): Pla
         scanVerdict: null,
       })),
       ...world.intel.decoys
-        .filter(
-          (d) =>
-            d.owner !== side &&
-            (d.exposedAtTick === null
-              ? world.tick < d.expiresAtTick
-              : world.tick < d.exposedAtTick + rule.scan.exposedDecoyMarkerTicks),
-        )
+        .filter((d) => d.owner !== side && d.shown)
         .map((d) => ({
           contactId: d.contactId as ContactId<S>,
           zone: d.zone,

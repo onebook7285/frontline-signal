@@ -1,7 +1,7 @@
 import { cp1Content } from '@frontline-signal/content';
 import { describe, expect, it } from 'vitest';
 import { buildPlayerView, createVisibility } from './intel';
-import { command, placeUnit } from './test-helpers';
+import { command, placeUnit, randomIntelCommands, rng } from './test-helpers';
 import { deriveMatchStats } from './stats';
 import { step } from './step';
 import { createWorld, type WorldState } from './world';
@@ -146,44 +146,6 @@ it('對手占領進度僅在區域可見時提供；曾見區不會消失', () =
   expect(buildPlayerView(world, 'A').seenZones).toContain('mid-l');
 });
 
-it('50 種種子每 tick 不暴露隱藏敵軍的 ID、兵種或 HP', () => {
-  for (let seed = 1; seed <= 50; seed++) {
-    let world = placeUnit(createWorld(cp1Content, seed), {
-      side: 'A',
-      unitType: 'infantry',
-      zone: 'a-hq',
-    }).world;
-    const hidden = placeUnit(world, { side: 'B', unitType: 'armor', zone: 'b-l', hpTenths: 1234 });
-    world = hidden.world;
-    for (let tick = 1; tick <= 40; tick++) {
-      const cmds =
-        tick === (seed % 20) + 1
-          ? [command(tick, 'A', 1, { kind: 'scan', payload: { zone: 'mid-r' } })]
-          : [];
-      world = step(world, cmds, createVisibility).world;
-      const view = buildPlayerView(world, 'A');
-      expect(createVisibility(world).isConfirmed('A', hidden.entityId)).toBe(false);
-      expect(view.enemyUnits).toEqual([]);
-      expect(
-        JSON.stringify({
-          enemyUnits: view.enemyUnits,
-          contacts: view.contacts,
-          lastKnown: view.lastKnown,
-        }),
-      ).not.toContain('armor');
-      expect(
-        JSON.stringify({
-          enemyUnits: view.enemyUnits,
-          contacts: view.contacts,
-          lastKnown: view.lastKnown,
-        }),
-      ).not.toContain('1234');
-      expect(view.contacts.every((c) => (c.contactId as unknown) !== hidden.entityId)).toBe(true);
-      expect(view.lastKnown.every((m) => (m.markerId as unknown) !== hidden.entityId)).toBe(true);
-    }
-  }
-});
-
 function decoyScenario() {
   let world = placeUnit(createWorld(cp1Content, 7), {
     side: 'A',
@@ -200,7 +162,7 @@ function decoyScenario() {
     [command(2, 'B', 2, { kind: 'decoy', payload: { zone: 'mid-l' } })],
     createVisibility,
   ).world;
-  expect(buildPlayerView(world, 'A').contacts).toHaveLength(1);
+  expect(buildPlayerView(world, 'B').ownDecoys).toHaveLength(1);
   const baseline: WorldState = { ...world, intel: { ...world.intel, decoys: [] } };
   let withDecoy = world;
   let withoutDecoy = baseline;
@@ -281,72 +243,6 @@ it.each([
   expect({ seed, commands, view: buildPlayerView(result.world, 'A') }).toMatchSnapshot();
 });
 
-it('50 種種子的雙方視圖逐 tick 只含實際確認的敵軍屬性', async () => {
-  const { rng } = await import('./test-helpers');
-  for (let seed = 1; seed <= 50; seed++) {
-    const random = rng(seed);
-    let world = createWorld(cp1Content, seed);
-    const zones = cp1Content.map.zones.map((z) => z.id);
-    const kinds = cp1Content.units.units.map((u) => u.id);
-    for (let i = 0; i < 12; i++) {
-      const side = i % 2 === 0 ? 'A' : 'B';
-      const zone = zones[Math.floor(random() * zones.length)] ?? '';
-      const unitType = kinds[Math.floor(random() * kinds.length)] ?? '';
-      world = placeUnit(world, {
-        side,
-        zone,
-        unitType,
-        hpTenths: 100 + Math.floor(random() * 300),
-      }).world;
-    }
-    for (let tick = 1; tick <= 60 && !world.outcome; tick++) {
-      const commands =
-        tick === 1
-          ? [
-              command(1, 'A', 1, {
-                kind: 'scan',
-                payload: { zone: zones[seed % zones.length] ?? '' },
-              }),
-            ]
-          : [];
-      world = step(world, commands, createVisibility).world;
-      const visibility = createVisibility(world);
-      for (const side of ['A', 'B'] as const) {
-        const view = buildPlayerView(world, side);
-        const confirmed = world.units.filter(
-          (u) => u.side !== side && visibility.isConfirmed(side, u.entityId),
-        );
-        const altered: WorldState = {
-          ...world,
-          units: world.units.map((u) =>
-            u.side !== side && !visibility.isConfirmed(side, u.entityId)
-              ? { ...u, unitType: u.unitType === 'armor' ? 'infantry' : 'armor', hpTenths: 777 }
-              : u,
-          ),
-        };
-        expect(buildPlayerView(altered, side)).toEqual(view);
-        const actual = view.enemyUnits.map((u) => `${u.zone}:${u.unitType}:${u.hpPercent}`).sort();
-        const expected = confirmed
-          .map(
-            (u) =>
-              `${u.zone}:${u.unitType}:${Math.floor((u.hpTenths * 100) / (cp1Content.units.units.find((d) => d.id === u.unitType)?.hpTenths ?? 1))}`,
-          )
-          .sort();
-        expect(actual).toEqual(expected);
-        for (const contact of view.contacts)
-          expect(Object.keys(contact).sort()).toEqual(['contactId', 'scanVerdict', 'size', 'zone']);
-        for (const marker of view.lastKnown)
-          expect(Object.keys(marker).sort()).toEqual(['lastSeenTick', 'markerId', 'zone']);
-        const ids = world.units.filter((u) => u.side !== side).map((u) => u.entityId);
-        for (const marker of [...view.enemyUnits, ...view.lastKnown]) {
-          expect(typeof marker.markerId).toBe('string');
-          expect(ids).not.toContain(marker.markerId);
-        }
-      }
-    }
-  }
-});
-
 it('偵察視野可供火砲射擊，相鄰建築在真實 Visibility 下仍可被攻擊', () => {
   let world = placeUnit(createWorld(cp1Content, 14), {
     side: 'A',
@@ -415,7 +311,11 @@ it('誘餌上限與補給不足各自拒絕，無重複事件', () => {
     ...cp1Content,
     intel: { ...cp1Content.intel, decoy: { ...cp1Content.intel.decoy, cooldownTicks: 1 } },
   };
-  let world = createWorld(content, 18);
+  let world = placeUnit(createWorld(content, 18), {
+    side: 'B',
+    unitType: 'infantry',
+    zone: 'mid-l',
+  }).world;
   world = step(
     world,
     [command(1, 'A', 1, { kind: 'decoy', payload: { zone: 'a-l' } })],
@@ -485,4 +385,237 @@ it('真實 Visibility：火砲選建築不優先同區，先打 HP 較低的相�
   expect(
     world.structures.find((structure) => structure.structureId === 'outpost-b')?.hpTenths,
   ).toBe(3670);
+});
+
+it('假接觸僅在相鄰且未確認時顯示，進出視野的事件反映實際顯示', () => {
+  let world = placeUnit(createWorld(cp1Content, 21), {
+    side: 'A',
+    unitType: 'infantry',
+    zone: 'a-r',
+  }).world;
+  const id = world.units[0]?.entityId;
+  if (id === undefined) throw new Error('missing unit');
+  let result = step(
+    world,
+    [command(1, 'B', 1, { kind: 'decoy', payload: { zone: 'b-r' } })],
+    createVisibility,
+  );
+  world = result.world;
+  expect(buildPlayerView(world, 'A').contacts).toHaveLength(0);
+  expect(
+    result.events.filter((e) => e.kind === 'contactAppeared' && e.payload.isDecoy),
+  ).toHaveLength(0);
+  result = step(
+    world,
+    [
+      command(2, 'A', 1, {
+        kind: 'move',
+        payload: { entityIds: [id as import('./contracts').EntityId<'A'>], zone: 'mid-r' },
+      }),
+    ],
+    createVisibility,
+  );
+  world = result.world;
+  while (world.units[0]?.zone !== 'mid-r') {
+    result = step(world, [], createVisibility);
+    world = result.world;
+  }
+  expect(buildPlayerView(world, 'A').contacts).toHaveLength(1);
+  const firstId = buildPlayerView(world, 'A').contacts[0]?.contactId;
+  expect(
+    result.events.filter((e) => e.kind === 'contactAppeared' && e.payload.isDecoy),
+  ).toHaveLength(1);
+  const next = world.tick + 1;
+  result = step(
+    world,
+    [
+      command(next, 'A', 2, {
+        kind: 'move',
+        payload: { entityIds: [id as import('./contracts').EntityId<'A'>], zone: 'a-r' },
+      }),
+    ],
+    createVisibility,
+  );
+  world = result.world;
+  while (world.units[0]?.zone !== 'a-r') {
+    result = step(world, [], createVisibility);
+    world = result.world;
+  }
+  expect(buildPlayerView(world, 'A').contacts).toHaveLength(0);
+  expect(
+    result.events.filter((e) => e.kind === 'contactCleared' && e.payload.isDecoy),
+  ).toHaveLength(1);
+  const scanned = step(
+    world,
+    [command(world.tick + 1, 'A', 3, { kind: 'scan', payload: { zone: 'b-r' } })],
+    createVisibility,
+  );
+  const appeared = scanned.events.find((e) => e.kind === 'contactAppeared' && e.payload.isDecoy);
+  const exposed = scanned.events.find((e) => e.kind === 'decoyExposed');
+  if (appeared?.kind !== 'contactAppeared' || exposed?.kind !== 'decoyExposed')
+    throw new Error('missing decoy events');
+  expect(appeared.payload.contactId).toBe(exposed.payload.contactId);
+  expect(appeared.payload.contactId).not.toBe(firstId);
+  expect(buildPlayerView(scanned.world, 'A').contacts[0]?.scanVerdict).toBe('noEntity');
+  const again = world.tick + 1;
+  result = step(
+    world,
+    [
+      command(again, 'A', 3, {
+        kind: 'move',
+        payload: { entityIds: [id as import('./contracts').EntityId<'A'>], zone: 'mid-r' },
+      }),
+    ],
+    createVisibility,
+  );
+  world = result.world;
+  while (world.units[0]?.zone !== 'mid-r') {
+    result = step(world, [], createVisibility);
+    world = result.world;
+  }
+  expect(buildPlayerView(world, 'A').contacts[0]?.contactId).not.toBe(firstId);
+  expect(
+    result.events.filter((e) => e.kind === 'contactAppeared' && e.payload.isDecoy),
+  ).toHaveLength(1);
+});
+
+it.each(['infantry', 'recon'])('假接觸在己方 %s 已確認的區域不顯示或發接觸事件', (type) => {
+  let world = placeUnit(createWorld(cp1Content, 22), {
+    side: 'A',
+    unitType: type,
+    zone: type === 'recon' ? 'mid-r' : 'b-r',
+  }).world;
+  const result = step(
+    world,
+    [command(1, 'B', 1, { kind: 'decoy', payload: { zone: 'b-r' } })],
+    createVisibility,
+  );
+  world = result.world;
+  expect(buildPlayerView(world, 'A').contacts).toHaveLength(0);
+  expect(
+    result.events.filter((e) => e.kind === 'contactAppeared' && e.payload.isDecoy),
+  ).toHaveLength(0);
+});
+
+it('50 種子隨機指令逐 tick 保護雙方情報，跑滿 1500 tick 或直到終局', () => {
+  const totals: Record<string, number> = {};
+  const bump = (key: string) => {
+    totals[key] = (totals[key] ?? 0) + 1;
+  };
+  const links = cp1Content.map.links;
+  for (let seed = 1; seed <= 50; seed++) {
+    let world = createWorld(cp1Content, seed);
+    const random = rng(seed);
+    const seqs = { A: 0, B: 0 };
+    while (world.tick < 1500 && !world.outcome) {
+      const result = step(world, randomIntelCommands(world, random, seqs), createVisibility);
+      world = result.world;
+      for (const event of result.events) {
+        if (event.kind === 'commandAccepted') bump(event.payload.command.kind);
+        if (
+          event.kind === 'unitMoved' ||
+          event.kind === 'unitSpawned' ||
+          event.kind === 'unitDestroyed' ||
+          event.kind === 'decoyExpired'
+        )
+          bump(event.kind);
+      }
+      const visibility = createVisibility(world);
+      for (const side of ['A', 'B'] as const) {
+        const view = buildPlayerView(world, side);
+        const own = world.units.filter((u) => u.side === side);
+        const visible = new Set(own.map((u) => u.zone));
+        const adjacent = new Set<string>();
+        for (const u of own) {
+          const neighbors = links.flatMap((l) =>
+            l.from === u.zone ? [l.to] : l.to === u.zone ? [l.from] : [],
+          );
+          for (const zone of neighbors) adjacent.add(zone);
+          if (
+            cp1Content.units.units.find((d) => d.id === u.unitType)?.vision ===
+            'sameAndAdjacentZones'
+          )
+            for (const zone of neighbors) visible.add(zone);
+        }
+        for (const scan of world.intel.sides[side].scans)
+          if (world.tick < scan.endsAtTick) visible.add(scan.zone);
+        const confirmed = world.units.filter((u) => u.side !== side && visible.has(u.zone));
+        const expected = confirmed
+          .map(
+            (u) =>
+              `${u.zone}:${u.unitType}:${Math.floor((100 * u.hpTenths) / (cp1Content.units.units.find((d) => d.id === u.unitType)?.hpTenths ?? 1))}`,
+          )
+          .sort();
+        const actual = view.enemyUnits.map((u) => `${u.zone}:${u.unitType}:${u.hpPercent}`).sort();
+        const context = `seed ${seed}, tick ${world.tick}, side ${side}`;
+        if (JSON.stringify(actual) !== JSON.stringify(expected))
+          throw new Error(`confirmed enemy mismatch: ${context}`);
+        for (const enemy of world.units.filter((u) => u.side !== side)) {
+          if (visibility.isConfirmed(side, enemy.entityId) !== visible.has(enemy.zone))
+            throw new Error(`visibility mismatch: ${context}`);
+        }
+        const altered: WorldState = {
+          ...world,
+          units: world.units.map((u) =>
+            u.side !== side && !visible.has(u.zone)
+              ? {
+                  ...u,
+                  entityId: (u.entityId + 1000000) as typeof u.entityId,
+                  unitType: u.unitType === 'armor' ? 'infantry' : 'armor',
+                  hpTenths: 777,
+                }
+              : u,
+          ),
+        };
+        if (JSON.stringify(buildPlayerView(altered, side)) !== JSON.stringify(view))
+          throw new Error(`hidden unit leaked: ${context}`);
+        for (const c of view.contacts) {
+          if (c.scanVerdict === 'noEntity') continue;
+          if (!adjacent.has(c.zone) || visible.has(c.zone))
+            throw new Error(`invalid contact zone ${c.zone}: ${context}`);
+          const real = world.intel.sides[side].contacts.some((x) => x.contactId === c.contactId);
+          const fake = world.intel.decoys.some(
+            (x) => x.owner !== side && x.contactId === c.contactId && x.shown,
+          );
+          if (!real && !fake) throw new Error(`unknown contact: ${context}`);
+          bump(real ? 'realContact' : 'decoyContact');
+        }
+      }
+    }
+    expect(world.tick >= 1500 || world.outcome !== null).toBe(true);
+  }
+  for (const key of [
+    'produce',
+    'move',
+    'hold',
+    'retreat',
+    'scan',
+    'decoy',
+    'unitSpawned',
+    'unitMoved',
+    'unitDestroyed',
+    'decoyExpired',
+    'realContact',
+    'decoyContact',
+  ])
+    expect(totals[key], key).toBeGreaterThan(0);
+}, 120000);
+
+it('掃描有效時放下誘餌會識破，無論單位相鄰與否均顯示無實體並發事件', () => {
+  let world = step(
+    createWorld(cp1Content, 23),
+    [command(1, 'A', 1, { kind: 'scan', payload: { zone: 'b-r' } })],
+    createVisibility,
+  ).world;
+  const result = step(
+    world,
+    [command(2, 'B', 1, { kind: 'decoy', payload: { zone: 'b-r' } })],
+    createVisibility,
+  );
+  world = result.world;
+  expect(buildPlayerView(world, 'A').contacts.map((c) => c.scanVerdict)).toEqual(['noEntity']);
+  expect(
+    result.events.filter((e) => e.kind === 'contactAppeared' && e.payload.isDecoy),
+  ).toHaveLength(1);
+  expect(result.events.filter((e) => e.kind === 'decoyExposed')).toHaveLength(1);
 });
