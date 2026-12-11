@@ -17,6 +17,7 @@
   "scripts": {
     "dev": "npm run dev -w @frontline-signal/web",
     "build": "npm run build -w @frontline-signal/web",
+    "build:pages": "npm run build:pages -w @frontline-signal/web",
     "lint": "eslint . --max-warnings=0 && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces --if-present",
@@ -24,6 +25,7 @@
     "check:schema": "node scripts/check-schema.mjs",
     "test": "vitest run",
     "test:e2e": "node scripts/test-e2e.mjs",
+    "analyze:playtest": "node scripts/analyze-playtest.mjs",
     "verify": "npm run lint && npm run typecheck && npm run check:workflows && npm run check:schema && npm run test"
   },
   "devDependencies": {
