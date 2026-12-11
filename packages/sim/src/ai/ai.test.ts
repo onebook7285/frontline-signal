@@ -460,6 +460,78 @@ describe('進攻', () => {
   });
 });
 
+describe('威脅還在時守軍不被進攻或擴張調走', () => {
+  const ownBoth = [
+    { nodeId: 'node-mid-l', zone: 'mid-l', owner: 'A' as const, capture: null },
+    { nodeId: 'node-mid-r', zone: 'mid-r', owner: 'A' as const, capture: null },
+  ];
+
+  it('已抵達威脅區的守軍不被擴張調走；威脅消失後才恢復擴張', () => {
+    const ai = newAi();
+    const armor = [1, 2, 3].map((id) => unit(id, 'armor', 'a-l'));
+    const extra = unit(4, 'infantry', 'a-hq');
+    const threatened = ai.decide(
+      view({
+        tick: 100,
+        ownUnits: [...armor, extra],
+        contacts: [contact('c1', 'a-l', 'small')],
+        intel: scanOnCooldown(),
+      }),
+      rng(),
+    );
+    // 守軍 1–3 不動；不是守軍的 4 號照常擴張。
+    expect(ofKind(threatened, 'move')).toEqual([
+      { kind: 'move', payload: { entityIds: [4], zone: 'mid-l' } },
+    ]);
+
+    const cleared = ai.decide(
+      view({ tick: 120, ownUnits: [...armor, extra], intel: scanOnCooldown() }),
+      rng(),
+    );
+    expect(ofKind(cleared, 'move')).toEqual([
+      { kind: 'move', payload: { entityIds: [1, 2, 3, 4], zone: 'mid-l' } },
+    ]);
+  });
+
+  it('正前往威脅區的守軍也算，進攻時只推進其他單位；威脅消失後全部推進', () => {
+    const ai = newAi();
+    const defenders = [
+      unit(1, 'armor', 'a-r', { order: 'hold' }),
+      unit(2, 'infantry', 'a-hq', {
+        order: 'move',
+        movement: { nextZone: 'a-r', destination: 'a-r', arrivesAtTick: 150 },
+      }),
+    ];
+    const strikers = [3, 4, 5, 6, 7].map((id) => unit(id, 'armor', 'mid-l'));
+    const threatened = ai.decide(
+      view({
+        tick: 100,
+        ownUnits: [...defenders, ...strikers],
+        supplyNodes: ownBoth,
+        contacts: [contact('c1', 'a-r', 'small')],
+        intel: scanOnCooldown(),
+      }),
+      rng(),
+    );
+    expect(ofKind(threatened, 'move')).toEqual([
+      { kind: 'move', payload: { entityIds: [3, 4, 5, 6, 7], zone: 'b-hq' } },
+    ]);
+
+    const cleared = ai.decide(
+      view({
+        tick: 120,
+        ownUnits: [...defenders, ...strikers],
+        supplyNodes: ownBoth,
+        intel: scanOnCooldown(),
+      }),
+      rng(),
+    );
+    expect(ofKind(cleared, 'move')).toEqual([
+      { kind: 'move', payload: { entityIds: [1, 2, 3, 4, 5, 6, 7], zone: 'b-hq' } },
+    ]);
+  });
+});
+
 describe('擴張', () => {
   it('閒置單位推向最近的未控補給節點；固守、移動中、已在未控節點上的單位不動', () => {
     const commands = newAi().decide(

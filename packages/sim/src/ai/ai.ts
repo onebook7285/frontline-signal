@@ -37,6 +37,13 @@ interface Budget {
   supply: number;
 }
 
+interface Defense<S extends Side> {
+  /** 防守規則這次要下的指令；null＝每個威脅區的兵力都已足夠（或沒有威脅），換下一條規則。 */
+  readonly orders: CommandBody<S>[] | null;
+  /** 已在或正前往威脅區、算進該區兵力的單位。威脅還在時進攻與擴張不能調動它們。 */
+  readonly defenders: ReadonlySet<EntityId<S>>;
+}
+
 const UNREACHABLE = Number.MAX_SAFE_INTEGER;
 
 export function createAi<S extends Side>(side: S, content: ContentBundle): AiPlayer<S> {
@@ -106,7 +113,7 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
     return guarded;
   }
 
-  function defend(view: PlayerView<S>, budget: Budget): CommandBody<S>[] | null {
+  function defend(view: PlayerView<S>, budget: Budget): Defense<S> {
     const guarded = guardedZones(view);
     const scanning = new Set(view.intel.scan.active.map((scan) => scan.zone));
     // 掃描生效中的區：真實單位會變成已確認敵軍，剩下的未確認接觸視為已識破。
@@ -124,7 +131,7 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
       confirmedEq.set(enemy.zone, (confirmedEq.get(enemy.zone) ?? 0) + eqOf(enemy.unitType));
     }
     const threatened = [...new Set([...unverified.keys(), ...confirmedEq.keys()])];
-    if (threatened.length === 0) return null;
+    if (threatened.length === 0) return { orders: null, defenders: new Set() };
 
     const home = ownHqZone(view);
     const homeDistance = (zone: ZoneId): number => (home === null ? 0 : distance(home, zone));
@@ -132,14 +139,14 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
 
     const scanAvailable =
       view.intel.scan.cooldownRemainingTicks === 0 && budget.supply >= content.intel.scan.cost;
-    // 已經守在優先序較高的威脅區的單位，不調去較遠的威脅。
+    // 已經守在優先序較高的威脅區的單位，不調去較遠的威脅；也是不讓進攻與擴張調走的守軍。
     const reserved = new Set<EntityId<S>>();
 
     for (const zone of threatened) {
       const contacts = unverified.get(zone) ?? [];
       if (contacts.length > 0 && scanAvailable) {
         budget.supply -= content.intel.scan.cost;
-        return [{ kind: 'scan', payload: { zone } }];
+        return { orders: [{ kind: 'scan', payload: { zone } }], defenders: reserved };
       }
       const estimate =
         contacts.reduce((sum, contact) => sum + (sizeEq.get(contact.size) ?? 0), 0) +
@@ -168,12 +175,18 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
         committed += eqOf(unit.unitType);
       }
       if (picked.length === 0) continue;
-      return [{ kind: 'move', payload: { entityIds: picked, zone } }];
+      return {
+        orders: [{ kind: 'move', payload: { entityIds: picked, zone } }],
+        defenders: reserved,
+      };
     }
-    return null;
+    return { orders: null, defenders: reserved };
   }
 
-  function attack(view: PlayerView<S>): CommandBody<S>[] | null {
+  function attack(
+    view: PlayerView<S>,
+    defenders: ReadonlySet<EntityId<S>>,
+  ): CommandBody<S>[] | null {
     const controlled = view.supplyNodes.filter((node) => node.owner === side).length;
     if (controlled < params.attack.minControlledNodes) return null;
     const strength = view.ownUnits.reduce((sum, unit) => sum + eqOf(unit.unitType), 0);
@@ -181,14 +194,14 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
     const target = enemyHqZone(view);
     if (target === null) return null;
     const movers = view.ownUnits
-      .filter((unit) => headingTo(unit) !== target)
+      .filter((unit) => !defenders.has(unit.entityId) && headingTo(unit) !== target)
       .map((unit) => unit.entityId)
       .sort((a, b) => a - b);
     if (movers.length === 0) return [];
     return [{ kind: 'move', payload: { entityIds: movers, zone: target } }];
   }
 
-  function expand(view: PlayerView<S>): CommandBody<S>[] {
+  function expand(view: PlayerView<S>, defenders: ReadonlySet<EntityId<S>>): CommandBody<S>[] {
     const targets = view.supplyNodes
       .filter((node) => node.owner !== side)
       .map((node) => node.zone)
@@ -196,7 +209,7 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
     if (targets.length === 0) return [];
     const byZone = new Map<ZoneId, EntityId<S>[]>();
     for (const unit of view.ownUnits) {
-      if (unit.order !== 'idle' || unit.movement !== null) continue;
+      if (unit.order !== 'idle' || unit.movement !== null || defenders.has(unit.entityId)) continue;
       let best: ZoneId | null = null;
       let bestDistance = UNREACHABLE;
       for (const zone of targets) {
@@ -288,7 +301,10 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
       if (view.tick < nextDecisionTick) return [];
       nextDecisionTick = view.tick + params.decisionIntervalTicks;
       const budget: Budget = { supply: view.supply };
-      const orders = defend(view, budget) ?? attack(view) ?? expand(view);
+      // 部隊調度只執行第一條成立的規則；防守兵力已足夠時，守軍以外的單位才交給進攻或擴張。
+      const defense = defend(view, budget);
+      const orders =
+        defense.orders ?? attack(view, defense.defenders) ?? expand(view, defense.defenders);
       return [...orders, ...placeDecoy(view, budget, rng), ...produce(view, budget)];
     },
   };

@@ -27,6 +27,11 @@ describe('AI 模組只讀 PlayerView（lint）', () => {
       '套件入口 ../index',
       "import type { WorldState } from '../index';\nexport type W = WorldState;\n",
     ],
+    ['./../ 繞道', "import type { WorldState } from './../world';\nexport type W = WorldState;\n"],
+    [
+      './x/../../ 繞道',
+      "import type { WorldState } from './x/../../world';\nexport type W = WorldState;\n",
+    ],
     [
       '套件名稱',
       "import type { WorldState } from '@frontline-signal/sim';\nexport type W = WorldState;\n",

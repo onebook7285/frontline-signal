@@ -123,7 +123,11 @@ export default defineConfig(
         {
           paths: [{ name: '@frontline-signal/sim', message: AI_ISOLATION_MESSAGE }],
           patterns: [
-            { regex: '^\\.\\.(?!/contracts$)', message: AI_ISOLATION_MESSAGE },
+            // 任何含 `..` 路徑段的 import（含 ./../、./x/../../），只放行正好是 ../contracts 的那一個。
+            {
+              regex: '^(?!\\.\\./contracts$)(.*/)?\\.\\.(/|$)',
+              message: AI_ISOLATION_MESSAGE,
+            },
             { regex: '^@frontline-signal/sim/', message: AI_ISOLATION_MESSAGE },
           ],
         },
