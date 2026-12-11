@@ -451,3 +451,23 @@ it('誘餌上限與補給不足各自拒絕，無重複事件', () => {
   expect(expired.events.filter((e) => e.kind === 'decoyExpired')).toHaveLength(1);
   expect(expired.events.filter((e) => e.kind === 'contactCleared')).toHaveLength(1);
 });
+
+it('自然到期前一 tick 識破，掃描方仍看到完整 20 tick 的無實體提示', () => {
+  let world = createWorld(cp1Content, 19);
+  world = step(
+    world,
+    [command(1, 'B', 1, { kind: 'decoy', payload: { zone: 'b-r' } })],
+    createVisibility,
+  ).world;
+  for (let i = 0; i < 398; i++) world = step(world, [], createVisibility).world;
+  world = step(
+    world,
+    [command(400, 'A', 1, { kind: 'scan', payload: { zone: 'b-r' } })],
+    createVisibility,
+  ).world;
+  for (let i = 0; i < 19; i++) world = step(world, [], createVisibility).world;
+  expect(buildPlayerView(world, 'A').contacts[0]?.scanVerdict).toBe('noEntity');
+  expect(buildPlayerView(world, 'B').ownDecoys).toHaveLength(0);
+  world = step(world, [], createVisibility).world;
+  expect(buildPlayerView(world, 'A').contacts).toHaveLength(0);
+});

@@ -290,7 +290,7 @@ export function updateIntel(world: WorldState, emit: Emit, lifecycle = false): v
       const clearTick =
         d.exposedAtTick === null
           ? d.expiresAtTick
-          : Math.min(d.expiresAtTick, d.exposedAtTick + rules.scan.exposedDecoyMarkerTicks);
+          : d.exposedAtTick + rules.scan.exposedDecoyMarkerTicks;
       if (world.tick === clearTick)
         emit('contactCleared', {
           viewerSide: opponent(d.owner),
@@ -372,9 +372,9 @@ export function buildPlayerView<S extends Side>(world: WorldState, side: S): Pla
         .filter(
           (d) =>
             d.owner !== side &&
-            world.tick < d.expiresAtTick &&
-            (d.exposedAtTick === null ||
-              world.tick < d.exposedAtTick + rule.scan.exposedDecoyMarkerTicks),
+            (d.exposedAtTick === null
+              ? world.tick < d.expiresAtTick
+              : world.tick < d.exposedAtTick + rule.scan.exposedDecoyMarkerTicks),
         )
         .map((d) => ({
           contactId: d.contactId as ContactId<S>,
