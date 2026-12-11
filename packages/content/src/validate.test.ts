@@ -28,6 +28,32 @@ function validateWith(change: (content: Mutable<ContentBundle>) => void) {
   return validateContent(copy, contentSchemas);
 }
 
+function zoneById(c: Mutable<ContentBundle>, id: string) {
+  const zone = c.map.zones.find((entry) => entry.id === id);
+  if (!zone) throw new Error(`測試資料沒有區 ${id}`);
+  return zone;
+}
+
+function linkBetween(c: Mutable<ContentBundle>, a: string, b: string) {
+  const link = c.map.links.find(
+    (entry) => (entry.from === a && entry.to === b) || (entry.from === b && entry.to === a),
+  );
+  if (!link) throw new Error(`測試資料沒有 ${a}–${b} 的連通`);
+  return link;
+}
+
+function structureById(c: Mutable<ContentBundle>, id: string) {
+  const structure = c.map.structures.find((entry) => entry.id === id);
+  if (!structure) throw new Error(`測試資料沒有建築 ${id}`);
+  return structure;
+}
+
+function spawnOf(c: Mutable<ContentBundle>, side: 'A' | 'B') {
+  const spawn = c.map.spawns.find((entry) => entry.side === side);
+  if (!spawn) throw new Error(`測試資料沒有 ${side} 方出生點`);
+  return spawn;
+}
+
 function codes(change: (content: Mutable<ContentBundle>) => void): ContentErrorCode[] {
   return [...new Set(validateWith(change).map((error) => error.code))];
 }
@@ -70,37 +96,18 @@ describe('CP1 內容', () => {
     }
   });
 
-  it('地圖點對稱：把區、建築、節點、出生點對調後與原圖相同', () => {
+  it('地圖宣告的對稱對應就是格位的 180° 旋轉', () => {
     const { map } = cp1Content;
     const maxCol = Math.max(...map.zones.map((zone) => zone.position.col));
     const maxRow = Math.max(...map.zones.map((zone) => zone.position.row));
     const zoneAt = new Map(
       map.zones.map((zone) => [`${zone.position.col},${zone.position.row}`, zone.id]),
     );
-    const mirror = new Map(
-      map.zones.map((zone) => [
-        zone.id,
+    for (const zone of map.zones) {
+      expect(zone.mirror).toBe(
         zoneAt.get(`${maxCol - zone.position.col},${maxRow - zone.position.row}`),
-      ]),
-    );
-    const flip = (zone: string) => mirror.get(zone) ?? `?${zone}`;
-    const other = (side: 'A' | 'B') => (side === 'A' ? 'B' : 'A');
-
-    const linkKey = (from: string, to: string, kind: string) =>
-      `${[from, to].sort().join('|')}:${kind}`;
-    const links = new Set(map.links.map((link) => linkKey(link.from, link.to, link.kind)));
-    expect(
-      new Set(map.links.map((link) => linkKey(flip(link.from), flip(link.to), link.kind))),
-    ).toEqual(links);
-
-    const structures = new Set(map.structures.map((s) => `${s.type}:${s.side}:${s.zone}`));
-    expect(
-      new Set(map.structures.map((s) => `${s.type}:${other(s.side)}:${flip(s.zone)}`)),
-    ).toEqual(structures);
-    const spawns = new Set(map.spawns.map((s) => `${s.side}:${s.zone}`));
-    expect(new Set(map.spawns.map((s) => `${other(s.side)}:${flip(s.zone)}`))).toEqual(spawns);
-    const nodes = new Set(map.supplyNodes.map((node) => node.zone));
-    expect(new Set(map.supplyNodes.map((node) => flip(node.zone)))).toEqual(nodes);
+      );
+    }
   });
 });
 
@@ -217,7 +224,12 @@ describe('跨表檢查', () => {
     [
       '地圖不連通',
       (c) => {
-        c.map.zones.push({ id: 'island', name: 'Island', position: { col: 3, row: 2 } });
+        c.map.zones.push({
+          id: 'island',
+          name: 'Island',
+          mirror: 'island',
+          position: { col: 3, row: 2 },
+        });
       },
       'invalid-map',
     ],
@@ -231,6 +243,41 @@ describe('跨表檢查', () => {
       (c) => void (at(c.intel.contactSizes, 0).maxEntities = null),
       'invalid-contact-sizes',
     ],
+    [
+      '區沒有對稱對應',
+      (c) => void delete (at(c.map.zones, 0) as { mirror?: string }).mirror,
+      'missing-field',
+    ],
+    [
+      '對稱對應到不存在的區',
+      (c) => void (at(c.map.zones, 0).mirror = 'nowhere'),
+      'missing-reference',
+    ],
+    [
+      '對稱對應不互逆',
+      (c) => {
+        zoneById(c, 'a-l').mirror = 'b-l';
+        zoneById(c, 'b-r').mirror = 'a-r';
+      },
+      'invalid-mirror',
+    ],
+    [
+      '對應後的連通種類不同',
+      (c) => void (linkBetween(c, 'mid-l', 'a-l').kind = 'lateral'),
+      'asymmetric-links',
+    ],
+    [
+      '對應後少一條連通',
+      (c) => void c.map.links.push({ from: 'a-hq', to: 'mid-l', kind: 'lateral' }),
+      'asymmetric-links',
+    ],
+    ['補給節點不對稱', (c) => void (at(c.map.supplyNodes, 0).zone = 'a-l'), 'asymmetric-placement'],
+    [
+      '建築不對稱',
+      (c) => void (structureById(c, 'outpost-b').zone = 'b-l'),
+      'asymmetric-placement',
+    ],
+    ['出生點不對稱', (c) => void (spawnOf(c, 'A').zone = 'a-l'), 'asymmetric-placement'],
     ['AI 缺一個兵種的當量', (c) => void c.ai.unitEquivalents.pop(), 'incomplete-table'],
     ['AI 缺一種規模的估計', (c) => void c.ai.contactSizeEstimates.pop(), 'incomplete-table'],
     ['rulesVersion 不一致', (c) => void (c.map.rulesVersion = 'cp1-greybox.2'), 'version-mismatch'],

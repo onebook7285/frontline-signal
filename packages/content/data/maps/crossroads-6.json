@@ -9,14 +9,14 @@
     { "id": "lateral", "name": "橫向換側", "moveTicks": 120 }
   ],
   "zones": [
-    { "id": "b-hq", "name": "B-HQ", "position": { "col": 1, "row": 0 } },
-    { "id": "b-l", "name": "B-L", "position": { "col": 0, "row": 1 } },
-    { "id": "b-r", "name": "B-R", "position": { "col": 2, "row": 1 } },
-    { "id": "mid-l", "name": "Mid-L", "position": { "col": 0, "row": 2 } },
-    { "id": "mid-r", "name": "Mid-R", "position": { "col": 2, "row": 2 } },
-    { "id": "a-l", "name": "A-L", "position": { "col": 0, "row": 3 } },
-    { "id": "a-r", "name": "A-R", "position": { "col": 2, "row": 3 } },
-    { "id": "a-hq", "name": "A-HQ", "position": { "col": 1, "row": 4 } }
+    { "id": "b-hq", "name": "B-HQ", "mirror": "a-hq", "position": { "col": 1, "row": 0 } },
+    { "id": "b-l", "name": "B-L", "mirror": "a-r", "position": { "col": 0, "row": 1 } },
+    { "id": "b-r", "name": "B-R", "mirror": "a-l", "position": { "col": 2, "row": 1 } },
+    { "id": "mid-l", "name": "Mid-L", "mirror": "mid-r", "position": { "col": 0, "row": 2 } },
+    { "id": "mid-r", "name": "Mid-R", "mirror": "mid-l", "position": { "col": 2, "row": 2 } },
+    { "id": "a-l", "name": "A-L", "mirror": "b-r", "position": { "col": 0, "row": 3 } },
+    { "id": "a-r", "name": "A-R", "mirror": "b-l", "position": { "col": 2, "row": 3 } },
+    { "id": "a-hq", "name": "A-HQ", "mirror": "b-hq", "position": { "col": 1, "row": 4 } }
   ],
   "links": [
     { "from": "b-hq", "to": "b-l", "kind": "vertical" },

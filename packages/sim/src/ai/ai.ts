@@ -51,6 +51,11 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
   const zones = content.map.zones.map((zone) => zone.id).sort(compareStrings);
   const neighbors = buildNeighbors(content);
   const distances = buildDistances(zones, content);
+  // 區域 ID 平手一律用己方視角比較：A 用原 ID，B 用地圖宣告的對應區 ID（§4），
+  // 讓兩方在對稱的局面做出對稱的選擇。
+  const mirrors = new Map(content.map.zones.map((zone) => [zone.id, zone.mirror]));
+  const tieKey = (zone: ZoneId): string => (side === 'A' ? zone : (mirrors.get(zone) ?? zone));
+  const compareZones = (a: ZoneId, b: ZoneId): number => compareStrings(tieKey(a), tieKey(b));
   const hqTypes = new Set(
     content.units.structures.filter((def) => def.role === 'hq').map((def) => def.id),
   );
@@ -135,7 +140,7 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
 
     const home = ownHqZone(view);
     const homeDistance = (zone: ZoneId): number => (home === null ? 0 : distance(home, zone));
-    threatened.sort((a, b) => homeDistance(a) - homeDistance(b) || compareStrings(a, b));
+    threatened.sort((a, b) => homeDistance(a) - homeDistance(b) || compareZones(a, b));
 
     const scanAvailable =
       view.intel.scan.cooldownRemainingTicks === 0 && budget.supply >= content.intel.scan.cost;
@@ -205,7 +210,7 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
     const targets = view.supplyNodes
       .filter((node) => node.owner !== side)
       .map((node) => node.zone)
-      .sort(compareStrings);
+      .sort(compareZones);
     if (targets.length === 0) return [];
     const byZone = new Map<ZoneId, EntityId<S>[]>();
     for (const unit of view.ownUnits) {
@@ -226,7 +231,7 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
       byZone.set(best, list);
     }
     const result: CommandBody<S>[] = [];
-    for (const zone of [...byZone.keys()].sort(compareStrings)) {
+    for (const zone of [...byZone.keys()].sort(compareZones)) {
       const entityIds = [...(byZone.get(zone) ?? [])].sort((a, b) => a - b);
       result.push({ kind: 'move', payload: { entityIds, zone } });
     }
@@ -247,7 +252,7 @@ export function createAi<S extends Side>(side: S, content: ContentBundle): AiPla
     const candidates = view.supplyNodes
       .filter((node) => node.owner !== side && seen.has(node.zone) && !occupied.has(node.zone))
       .map((node) => node.zone)
-      .sort(compareStrings);
+      .sort(compareZones);
     if (candidates.length === 0) return [];
     const best = Math.min(...candidates.map((zone) => distance(home, zone)));
     const nearest = candidates.filter((zone) => distance(home, zone) === best);

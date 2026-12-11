@@ -76,6 +76,8 @@ export interface LinkKindDef {
 export interface ZoneDef {
   readonly id: string;
   readonly name: string;
+  /** 對稱對應區：A 方的局面換成 B 方時，這一區對應的區（對應兩次回到自己）。 */
+  readonly mirror: string;
   readonly position: { readonly col: number; readonly row: number };
 }
 

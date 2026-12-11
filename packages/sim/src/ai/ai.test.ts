@@ -753,3 +753,64 @@ describe('生產', () => {
     expect(ofKind(commands, 'produce').length).toBeGreaterThan(0);
   });
 });
+
+describe('兩方對稱（§4 己方視角平手）', () => {
+  const mirrorOf = new Map(cp1Content.map.zones.map((zone) => [zone.id, zone.mirror]));
+  const flip = (zone: ZoneId) => (mirrorOf.get(zone) ?? zone) as ZoneId;
+  const zoneKeys = new Set(['zone', 'nextZone', 'destination']);
+
+  /** 把視圖或指令逐區取對應、陣營互換：B 方看到的就是 A 方局面的鏡像。 */
+  function mirrored<T>(value: T): T {
+    const walk = (node: unknown, key?: string): unknown => {
+      if (typeof node === 'string') {
+        if (key !== undefined && zoneKeys.has(key)) return flip(node as ZoneId);
+        if (key === 'side') return node === 'A' ? 'B' : 'A';
+        return node;
+      }
+      if (Array.isArray(node)) {
+        return key === 'seenZones'
+          ? node.map((zone) => flip(zone as ZoneId))
+          : node.map((item) => walk(item));
+      }
+      if (node !== null && typeof node === 'object') {
+        return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, walk(v, k)]));
+      }
+      return node;
+    };
+    return walk(value) as T;
+  }
+
+  const cases: [string, PlayerView<'A'>][] = [
+    [
+      '擴張：HQ 到兩個節點同距離',
+      view({ ownUnits: [unit(1, 'infantry', 'a-hq'), unit(2, 'recon', 'a-hq')] }),
+    ],
+    [
+      '假接觸：兩個節點同距離',
+      view({
+        seenZones: ['a-hq', 'a-l', 'a-r', 'mid-l', 'mid-r'],
+        intel: {
+          ...scanOnCooldown(),
+          decoy: { cooldownRemainingTicks: 0, activeCount: 0, maxActive: 2 },
+        },
+      }),
+    ],
+    [
+      '防守：兩個威脅區離 HQ 同距離',
+      view({
+        ownUnits: garrison,
+        contacts: [contact('c1', 'a-l', 'small'), contact('c2', 'a-r', 'small')],
+        intel: scanOnCooldown(),
+      }),
+    ],
+  ];
+
+  it.each(cases)('%s：B 方的指令是 A 方指令的對應', (_name, viewA) => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const fromA = createAi('A', cp1Content).decide(viewA, createAiRng(seed));
+      const viewB = mirrored(viewA) as unknown as PlayerView<'B'>;
+      const fromB = createAi('B', cp1Content).decide(viewB, createAiRng(seed));
+      expect(fromB).toEqual(mirrored(fromA));
+    }
+  });
+});
