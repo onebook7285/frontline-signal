@@ -82,6 +82,37 @@ describe('移動', () => {
     ).toEqual([[150, 'a-r']]);
   });
 
+  it('移動途中重下同一目的地：抵達 tick 不變', () => {
+    const { world, entityId } = withInfantry('a-hq');
+    const commands = [1, 21, 41, 61, 81, 121, 161].map((tick, index) =>
+      command(tick, 'A', index + 1, {
+        kind: 'move',
+        payload: { entityIds: ids(entityId), zone: 'mid-l' },
+      }),
+    );
+    const result = runTo(world, 201, neverConfirmed, commands);
+    expect(
+      ofKind(result.events, 'unitMoved').map((event) => [event.tick, event.payload.to]),
+    ).toEqual([
+      [101, 'a-l'],
+      [201, 'mid-l'],
+    ]);
+  });
+
+  it('改令的第一段與正在走的這段相同時，保留原本的抵達 tick', () => {
+    const { world, entityId } = withInfantry('a-hq');
+    const commands = [
+      command(1, 'A', 1, { kind: 'move', payload: { entityIds: ids(entityId), zone: 'mid-l' } }),
+      command(50, 'A', 2, { kind: 'move', payload: { entityIds: ids(entityId), zone: 'a-l' } }),
+    ];
+    const rerouted = runTo(world, 50, neverConfirmed, commands).world;
+    expect(unitById(rerouted, entityId)?.movement).toEqual({
+      path: ['a-l'],
+      arrivesAtTick: 101,
+      cause: 'command',
+    });
+  });
+
   it('移動中被攻擊：仍在出發區受傷並還擊', () => {
     const a = withInfantry('mid-l');
     const b = placeUnit(a.world, { side: 'B', unitType: 'infantry', zone: 'mid-l' });
@@ -235,6 +266,50 @@ describe('指令驗證', () => {
       [6, 'notImplemented'],
       // 依 (tick, side, seq) 排序，tick 2 的指令排在最後。
       [5, 'wrongTick'],
+    ]);
+  });
+});
+
+describe('多單位指令中已陣亡的 ID', () => {
+  function ownAndEnemy() {
+    const a = withInfantry('a-hq');
+    const b = placeUnit(a.world, { side: 'B', unitType: 'infantry', zone: 'b-hq' });
+    return { world: b.world, own: a.entityId, enemy: b.entityId };
+  }
+
+  it('略過已陣亡的 ID，存活的己方單位照樣接令', () => {
+    const { world, own } = ownAndEnemy();
+    const body = { kind: 'hold', payload: { entityIds: ids(own, 99) } } as const;
+    const result = step(world, [command(1, 'A', 1, body)], neverConfirmed);
+    expect(ofKind(result.events, 'commandRejected')).toEqual([]);
+    expect(ofKind(result.events, 'commandAccepted').map((event) => event.payload.command)).toEqual([
+      body,
+    ]);
+    expect(unitById(result.world, own)?.order).toBe('hold');
+  });
+
+  it('帶到存活的敵方單位就以 notOwnEntity 拒絕整筆', () => {
+    const { world, own, enemy } = ownAndEnemy();
+    const result = step(
+      world,
+      [command(1, 'A', 1, { kind: 'hold', payload: { entityIds: ids(own, 99, enemy) } })],
+      neverConfirmed,
+    );
+    expect(ofKind(result.events, 'commandRejected').map((event) => event.payload.reason)).toEqual([
+      'notOwnEntity',
+    ]);
+    expect(unitById(result.world, own)?.order).toBe('idle');
+  });
+
+  it('全部都已陣亡就以 unknownEntity 拒絕', () => {
+    const { world } = ownAndEnemy();
+    const result = step(
+      world,
+      [command(1, 'A', 1, { kind: 'move', payload: { entityIds: ids(98, 99), zone: 'mid-l' } })],
+      neverConfirmed,
+    );
+    expect(ofKind(result.events, 'commandRejected').map((event) => event.payload.reason)).toEqual([
+      'unknownEntity',
     ]);
   });
 });

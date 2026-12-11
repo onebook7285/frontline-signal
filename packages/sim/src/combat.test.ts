@@ -9,6 +9,7 @@ import {
   ofKind,
   placeUnit,
   runTo,
+  setStructureHp,
   structureHp,
   unitById,
 } from './test-helpers';
@@ -140,7 +141,8 @@ describe('1/10 點整數運算', () => {
       { side: 'B', unitType: 'infantry', zone: 'mid-l' },
       { side: 'A', unitType: 'artillery', zone: 'b-hq' },
     ]);
-    const result = fightOnce(world);
+    // 前哨已毀，火砲只剩同區的 HQ 可打。
+    const result = fightOnce(setStructureHp(world, 'outpost-b', 0));
     expect(unitById(result.world, ids[1] ?? 0)?.hpTenths).toBe(730);
     expect(ofKind(result.events, 'hqDamaged').map((event) => event.payload)).toEqual([
       {
@@ -198,9 +200,48 @@ describe('火砲相鄰區射擊（替身 Visibility）', () => {
     expect(structureHp(after, 'outpost-b')).toBe(4000);
   });
 
-  it('建築只打同區：相鄰區的敵方建築不受火砲攻擊', () => {
+  it('建築位置公開：火砲不經過 Visibility 也打相鄰區的前哨', () => {
     const { world } = setup([{ side: 'A', unitType: 'artillery', zone: 'mid-r' }]);
-    const after = fightOnce(world, alwaysConfirmed).world;
+    const after = fightOnce(world, neverConfirmed).world;
+    expect(structureHp(after, 'outpost-b')).toBe(3670);
+  });
+
+  it('前哨摧毀後，火砲打相鄰區的 HQ', () => {
+    const { world } = setup([{ side: 'A', unitType: 'artillery', zone: 'b-l' }]);
+    const result = fightOnce(setStructureHp(world, 'outpost-b', 0), neverConfirmed);
+    expect(structureHp(result.world, 'hq-b')).toBe(14670);
+  });
+
+  it('相鄰區有兩個建築時依「克制 → HP → ID」取 HP 較低的前哨', () => {
+    const { world } = setup([{ side: 'A', unitType: 'artillery', zone: 'b-l' }]);
+    const after = fightOnce(world, neverConfirmed).world;
+    expect(structureHp(after, 'outpost-b')).toBe(3670);
+    expect(structureHp(after, 'hq-b')).toBe(15000);
+  });
+
+  it('射程內有敵方單位時先打單位，不打相鄰區的建築', () => {
+    const { world, ids } = setup([
+      { side: 'A', unitType: 'artillery', zone: 'mid-r' },
+      { side: 'B', unitType: 'infantry', zone: 'mid-r' },
+    ]);
+    const after = fightOnce(world, neverConfirmed).world;
+    expect(unitById(after, ids[1] ?? 0)?.hpTenths).toBeLessThan(1000);
+    expect(structureHp(after, 'outpost-b')).toBe(4000);
+  });
+
+  it('相鄰區未確認的單位不在射程內，火砲改打相鄰區的建築', () => {
+    const { world, ids } = setup([
+      { side: 'A', unitType: 'artillery', zone: 'mid-r' },
+      { side: 'B', unitType: 'infantry', zone: 'b-r' },
+    ]);
+    const after = fightOnce(world, neverConfirmed).world;
+    expect(unitById(after, ids[1] ?? 0)?.hpTenths).toBe(1000);
+    expect(structureHp(after, 'outpost-b')).toBe(3670);
+  });
+
+  it('非火砲兵種不打相鄰區的建築', () => {
+    const { world } = setup([{ side: 'A', unitType: 'infantry', zone: 'mid-r' }]);
+    const after = fightOnce(world, neverConfirmed).world;
     expect(structureHp(after, 'outpost-b')).toBe(4000);
   });
 });

@@ -215,16 +215,22 @@ class TickRunner {
     }
   }
 
+  /**
+   * 下令時依的是前一刻的畫面，單位可能已在生效前陣亡：不存在的 ID 直接略過。
+   * 帶到存活的敵方單位就整筆拒絕；略過後沒有己方單位可接令才以 unknownEntity 拒絕。
+   */
   private validateUnits(side: Side, entityIds: unknown): CommandRejectReason | null {
     if (!Array.isArray(entityIds) || entityIds.length === 0) return 'invalidPayload';
     if (!entityIds.every((id) => Number.isSafeInteger(id))) return 'invalidPayload';
     if (new Set(entityIds).size !== entityIds.length) return 'invalidPayload';
+    let own = 0;
     for (const id of entityIds) {
       const unit = this.units.find((candidate) => candidate.entityId === id);
-      if (!unit) return 'unknownEntity';
+      if (!unit) continue;
       if (unit.side !== side) return 'notOwnEntity';
+      own += 1;
     }
-    return null;
+    return own === 0 ? 'unknownEntity' : null;
   }
 
   private execute(command: Command): void {
@@ -287,7 +293,11 @@ class TickRunner {
     if (unit) this.units[position] = change(unit);
   }
 
-  /** 取消現行路線，從目前所屬區重算最短路徑（§4.2）。 */
+  /**
+   * 取消現行路線，從目前所屬區重算最短路徑（§4.2）。
+   * 新路線的第一段與正在走的這一段相同時，保留原本的抵達 tick，只換後面的路線；
+   * 否則重複對同一目的地下令會讓這一段的進度一直歸零。
+   */
   private routeTo(
     unit: UnitState,
     destination: ZoneId,
@@ -298,15 +308,11 @@ class TickRunner {
     const path = route ? route.path.slice(1) : [];
     const next = path[0];
     if (next === undefined) return { ...unit, order: 'idle', movement: null };
-    return {
-      ...unit,
-      order,
-      movement: {
-        path,
-        arrivesAtTick: this.tick + this.segmentTicks(unit.unitType, unit.zone, next),
-        cause,
-      },
-    };
+    const arrivesAtTick =
+      unit.movement?.path[0] === next
+        ? unit.movement.arrivesAtTick
+        : this.tick + this.segmentTicks(unit.unitType, unit.zone, next);
+    return { ...unit, order, movement: { path, arrivesAtTick, cause } };
   }
 
   /** 移動時間最短的己方 HQ 或己方控制節點所在區；平手取區域 ID 較小者。 */
@@ -514,17 +520,19 @@ class TickRunner {
     );
   }
 
-  /** 射程內沒有敵方單位時才打建築；建築只打同區（§4.2）。 */
+  /**
+   * 射程內沒有敵方單位時才打建築（§4.2）。建築位置是公開的地圖資訊，
+   * 對火砲一律視為已確認，所以火砲也打相鄰區的建築，不經過 Visibility。
+   */
   private pickStructureTarget(attacker: UnitState, def: UnitDef): StructureState | null {
     let best: StructureState | null = null;
     for (const structure of this.structures) {
-      if (
-        structure.side === attacker.side ||
-        structure.zone !== attacker.zone ||
-        structure.hpTenths <= 0
-      ) {
-        continue;
-      }
+      if (structure.side === attacker.side || structure.hpTenths <= 0) continue;
+      const inRange =
+        structure.zone === attacker.zone ||
+        (def.attackRange === 'sameAndAdjacentConfirmed' &&
+          this.index.isAdjacent(attacker.zone, structure.zone));
+      if (!inRange) continue;
       if (
         best === null ||
         compareTargets(

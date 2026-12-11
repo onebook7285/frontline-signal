@@ -71,6 +71,8 @@ describe('超時', () => {
     // 結算前 B 的 HQ 血量較高；第 MAX tick 的砲擊（330）讓 A 反超。
     let world = setStructureHp(nearTimeout(), 'hq-a', 14000);
     world = setStructureHp(world, 'hq-b', 14200);
+    // 前哨已毀，火砲只剩 HQ 可打（相鄰區 HP 較低的前哨會先被選中）。
+    world = setStructureHp(world, 'outpost-b', 0);
     world = placeUnit(world, { side: 'A', unitType: 'artillery', zone: 'b-hq' }).world;
     const result = ended(world, MAX);
     expect(result.ends.map((event) => [event.tick, event.payload])).toEqual([
