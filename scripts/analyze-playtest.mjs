@@ -14,6 +14,7 @@
 //
 // 用法：npm run analyze:playtest -- [--player A|B] [--json] [--map <地圖.json>] [--rules <rules.json>] <事件紀錄.json>…
 // 事件紀錄可以是事件陣列，或 CP1-06 結算頁下載的物件（含 events，玩家方取 viewSide 或 playerSide）。
+// 事件紀錄的 rulesVersion 與目前 packages/content 不同時，在 stderr 印警告，照常分析。
 
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
@@ -21,6 +22,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const INTEL_WINDOW_SECONDS = 20;
 export const NOT_MEASURED = 'NOT MEASURED';
+/** 分析腳本支援的前端匯出格式版本（apps/web/src/export.ts 的 schemaVersion）。 */
+export const SUPPORTED_EXPORT_SCHEMA = 1;
 
 const DEFAULT_MAP = fileURLToPath(
   new URL('../packages/content/data/maps/crossroads-6.json', import.meta.url),
@@ -126,9 +129,36 @@ export function buildAdjacency(map) {
 }
 
 /**
- * 讀進來的 JSON 轉成事件陣列，並取出檔案內記錄的玩家方與 rulesVersion。
+ * @typedef {object} EventLog
+ * @property {EventLike[]} events
+ * @property {Side | null} playerSide
+ * @property {string | null} rulesVersion
+ * @property {number | null} schemaVersion 前端匯出格式版本（apps/web/src/export.ts）。
+ * @property {number | null} seed
+ * @property {number | null} exportedAtTick
+ */
+
+/**
+ * 物件欄位若存在就必須是安全整數；不存在回傳 null。
+ * @param {Record<string, unknown>} data
+ * @param {string} key
+ * @returns {number | null}
+ */
+function optionalInteger(data, key) {
+  const value = data[key];
+  if (value === undefined || value === null) return null;
+  if (!Number.isSafeInteger(value)) {
+    throw new Error(`事件紀錄的 ${key} 不是整數：${JSON.stringify(value)}`);
+  }
+  return /** @type {number} */ (value);
+}
+
+/**
+ * 讀進來的 JSON 轉成事件陣列，並取出檔案內記錄的玩家方、rulesVersion、seed 等欄位。
+ * 前端匯出格式見 apps/web/src/export.ts（schemaVersion、rulesVersion、viewSide、seed、
+ * exportedAtTick、outcome、events）；分析只用 events 與玩家方，其餘欄位原樣帶進報告。
  * @param {unknown} data
- * @returns {{ events: EventLike[], playerSide: Side | null, rulesVersion: string | null }}
+ * @returns {EventLog}
  */
 export function parseEventLog(data) {
   /** @type {unknown} */
@@ -137,6 +167,12 @@ export function parseEventLog(data) {
   let playerSide = null;
   /** @type {string | null} */
   let rulesVersion = null;
+  /** @type {number | null} */
+  let schemaVersion = null;
+  /** @type {number | null} */
+  let seed = null;
+  /** @type {number | null} */
+  let exportedAtTick = null;
   if (isRecord(data)) {
     events = data['events'];
     const side = data['playerSide'] ?? data['viewSide'];
@@ -145,6 +181,14 @@ export function parseEventLog(data) {
       playerSide = side;
     }
     if (typeof data['rulesVersion'] === 'string') rulesVersion = data['rulesVersion'];
+    schemaVersion = optionalInteger(data, 'schemaVersion');
+    if (schemaVersion !== null && schemaVersion !== SUPPORTED_EXPORT_SCHEMA) {
+      throw new Error(
+        `事件紀錄的 schemaVersion ${schemaVersion} 不支援（分析腳本支援 ${SUPPORTED_EXPORT_SCHEMA}）`,
+      );
+    }
+    seed = optionalInteger(data, 'seed');
+    exportedAtTick = optionalInteger(data, 'exportedAtTick');
   }
   if (!Array.isArray(events)) {
     throw new Error('事件紀錄格式錯誤：需要事件陣列，或含 events 陣列的物件');
@@ -174,7 +218,19 @@ export function parseEventLog(data) {
       payload: event['payload'],
     });
   }
-  return { events: parsed, playerSide, rulesVersion };
+  return { events: parsed, playerSide, rulesVersion, schemaVersion, seed, exportedAtTick };
+}
+
+/**
+ * 事件紀錄的 rulesVersion 與目前內容資料不同時回傳警告文字（不中斷分析）；相同或檔案沒記錄時回傳 null。
+ * @param {string} file
+ * @param {string | null} logRulesVersion
+ * @param {unknown} contentRulesVersion
+ * @returns {string | null}
+ */
+export function rulesVersionWarning(file, logRulesVersion, contentRulesVersion) {
+  if (logRulesVersion === null || logRulesVersion === contentRulesVersion) return null;
+  return `警告：${file} 的 rulesVersion（${logRulesVersion}）與目前內容資料（${String(contentRulesVersion)}）不同，相鄰關係與 tick 換算可能不符；仍照目前內容資料分析`;
 }
 
 /**
@@ -344,18 +400,24 @@ function percent(value) {
 }
 
 /**
- * @param {{ file: string, rulesVersion: string | null, analysis: MatchAnalysis }[]} results
+ * @param {{ file: string, rulesVersion: string | null, seed?: number | null, exportedAtTick?: number | null, analysis: MatchAnalysis }[]} results
  * @param {Summary} summary
  * @returns {string}
  */
 export function formatReport(results, summary) {
   /** @type {string[]} */
   const lines = [];
-  for (const { file, rulesVersion, analysis } of results) {
+  for (const { file, rulesVersion, seed, exportedAtTick, analysis } of results) {
     const intel = analysis.intelInfluence;
     const decoy = analysis.decoyEffect;
+    const extras = [
+      seed === null || seed === undefined ? null : `seed ${seed}`,
+      exportedAtTick === null || exportedAtTick === undefined
+        ? null
+        : `匯出於 tick ${exportedAtTick}`,
+    ].filter((part) => part !== null);
     lines.push(
-      `${file}（玩家 ${analysis.playerSide}，AI ${analysis.aiSide}，rulesVersion ${rulesVersion ?? '未記錄'}）`,
+      `${file}（玩家 ${analysis.playerSide}，AI ${analysis.aiSide}，rulesVersion ${rulesVersion ?? '未記錄'}${extras.map((part) => `，${part}`).join('')}）`,
     );
     lines.push(
       `  情報影響部署：情報事件 ${intel.intelEvents} 筆，配對 ${intel.matched} 筆（至少一次：${intel.atLeastOnce ? '是' : '否'}）`,
@@ -457,14 +519,14 @@ export function main(argv) {
     if (!playerSide) {
       throw new Error(`${file}：事件紀錄沒有記錄玩家方，請加 --player A 或 --player B`);
     }
-    if (log.rulesVersion !== null && log.rulesVersion !== contentRulesVersion) {
-      console.error(
-        `警告：${file} 的 rulesVersion（${log.rulesVersion}）與內容資料（${String(contentRulesVersion)}）不同，相鄰關係可能不符`,
-      );
-    }
+    const warning = rulesVersionWarning(basename(file), log.rulesVersion, contentRulesVersion);
+    if (warning !== null) console.error(warning);
     return {
       file: basename(file),
       rulesVersion: log.rulesVersion,
+      schemaVersion: log.schemaVersion,
+      seed: log.seed,
+      exportedAtTick: log.exportedAtTick,
       analysis: analyzeMatch(log.events, { playerSide, adjacency, ticksPerSecond }),
     };
   });
