@@ -1,30 +1,58 @@
 {
   "schemaVersion": 1,
   "rulesVersion": "cp1-greybox.1",
-  "exportedAtTick": 5400,
   "viewSide": "A",
+  "seed": 1,
+  "exportedAtTick": 4780,
   "outcome": {
-    "winner": "A",
+    "winner": "B",
     "reason": "hqDestroyed",
-    "endedAtTick": 5400,
-    "decoyRecords": []
+    "endedAtTick": 4780,
+    "decoyRecords": [
+      {
+        "ownerSide": "B",
+        "zone": "mid-r",
+        "placedAtTick": 281,
+        "endedAtTick": 681,
+        "exposed": false,
+        "luredOpponent": null
+      },
+      {
+        "ownerSide": "A",
+        "zone": "mid-l",
+        "placedAtTick": 601,
+        "endedAtTick": 1001,
+        "exposed": false,
+        "luredOpponent": null
+      },
+      {
+        "ownerSide": "B",
+        "zone": "mid-l",
+        "placedAtTick": 1181,
+        "endedAtTick": 1581,
+        "exposed": false,
+        "luredOpponent": null
+      },
+      {
+        "ownerSide": "B",
+        "zone": "mid-l",
+        "placedAtTick": 2141,
+        "endedAtTick": 2541,
+        "exposed": false,
+        "luredOpponent": null
+      }
+    ]
   },
-  "submittedCommands": [],
   "events": [
     {
       "tick": 1,
       "id": 0,
       "kind": "commandAccepted",
       "payload": {
-        "side": "A",
+        "side": "B",
         "seq": 1,
-        "commandId": "A-1",
-        "command": {
-          "kind": "produce",
-          "payload": {
-            "unitType": "infantry"
-          }
-        }
+        "commandId": "B-1",
+        "command": { "kind": "produce", "payload": { "unitType": "infantry" } }
       }
     },
     {
@@ -33,45 +61,248 @@
       "kind": "commandAccepted",
       "payload": {
         "side": "B",
-        "seq": 1,
-        "commandId": "B-1",
-        "command": {
-          "kind": "produce",
-          "payload": {
-            "unitType": "infantry"
-          }
-        }
+        "seq": 2,
+        "commandId": "B-2",
+        "command": { "kind": "produce", "payload": { "unitType": "armor" } }
       }
     },
     {
       "tick": 51,
       "id": 2,
-      "kind": "unitSpawned",
+      "kind": "commandAccepted",
       "payload": {
-        "entityId": 1,
         "side": "A",
-        "unitType": "infantry",
-        "zone": "a-hq"
+        "seq": 1,
+        "commandId": "A-1",
+        "command": { "kind": "produce", "payload": { "unitType": "infantry" } }
       }
     },
     {
       "tick": 51,
       "id": 3,
       "kind": "unitSpawned",
+      "payload": { "entityId": 1, "side": "B", "unitType": "infantry", "zone": "b-hq" }
+    },
+    {
+      "tick": 61,
+      "id": 4,
+      "kind": "commandAccepted",
       "payload": {
-        "entityId": 2,
         "side": "B",
-        "unitType": "infantry",
-        "zone": "b-hq"
+        "seq": 3,
+        "commandId": "B-3",
+        "command": { "kind": "move", "payload": { "entityIds": [1], "zone": "mid-r" } }
       }
     },
     {
-      "tick": 300,
-      "id": 4,
+      "tick": 101,
+      "id": 5,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 2,
+        "commandId": "A-2",
+        "command": { "kind": "produce", "payload": { "unitType": "infantry" } }
+      }
+    },
+    {
+      "tick": 101,
+      "id": 6,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 2, "side": "A", "unitType": "infantry", "zone": "a-hq" }
+    },
+    {
+      "tick": 151,
+      "id": 7,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 3,
+        "commandId": "A-3",
+        "command": { "kind": "produce", "payload": { "unitType": "infantry" } }
+      }
+    },
+    {
+      "tick": 151,
+      "id": 8,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 3, "side": "A", "unitType": "infantry", "zone": "a-hq" }
+    },
+    {
+      "tick": 151,
+      "id": 9,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 4, "side": "B", "unitType": "armor", "zone": "b-hq" }
+    },
+    {
+      "tick": 161,
+      "id": 10,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 4,
+        "commandId": "B-4",
+        "command": { "kind": "move", "payload": { "entityIds": [4], "zone": "mid-r" } }
+      }
+    },
+    {
+      "tick": 161,
+      "id": 11,
+      "kind": "unitMoved",
+      "payload": { "entityId": 1, "side": "B", "from": "b-hq", "to": "b-r", "cause": "command" }
+    },
+    {
+      "tick": 201,
+      "id": 12,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 4,
+        "commandId": "A-4",
+        "command": { "kind": "produce", "payload": { "unitType": "infantry" } }
+      }
+    },
+    {
+      "tick": 201,
+      "id": 13,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 5, "side": "A", "unitType": "infantry", "zone": "a-hq" }
+    },
+    {
+      "tick": 241,
+      "id": 14,
+      "kind": "unitMoved",
+      "payload": { "entityId": 4, "side": "B", "from": "b-hq", "to": "b-r", "cause": "command" }
+    },
+    {
+      "tick": 251,
+      "id": 15,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 6, "side": "A", "unitType": "infantry", "zone": "a-hq" }
+    },
+    {
+      "tick": 261,
+      "id": 16,
+      "kind": "unitMoved",
+      "payload": { "entityId": 1, "side": "B", "from": "b-r", "to": "mid-r", "cause": "command" }
+    },
+    {
+      "tick": 281,
+      "id": 17,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 5,
+        "commandId": "B-5",
+        "command": { "kind": "decoy", "payload": { "zone": "mid-r" } }
+      }
+    },
+    {
+      "tick": 281,
+      "id": 18,
+      "kind": "decoyPlaced",
+      "payload": { "side": "B", "decoyId": 1, "contactId": "a-c1", "zone": "mid-r" }
+    },
+    {
+      "tick": 301,
+      "id": 19,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 5,
+        "commandId": "A-5",
+        "command": { "kind": "move", "payload": { "entityIds": [2, 3, 5, 6], "zone": "mid-l" } }
+      }
+    },
+    {
+      "tick": 321,
+      "id": 20,
+      "kind": "unitMoved",
+      "payload": { "entityId": 4, "side": "B", "from": "b-r", "to": "mid-r", "cause": "command" }
+    },
+    {
+      "tick": 360,
+      "id": 21,
+      "kind": "nodeCaptured",
+      "payload": { "nodeId": "node-mid-r", "zone": "mid-r", "side": "B", "previousOwner": null }
+    },
+    {
+      "tick": 361,
+      "id": 22,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 6,
+        "commandId": "B-6",
+        "command": { "kind": "move", "payload": { "entityIds": [1, 4], "zone": "mid-l" } }
+      }
+    },
+    {
+      "tick": 401,
+      "id": 23,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 6,
+        "commandId": "A-6",
+        "command": { "kind": "produce", "payload": { "unitType": "infantry" } }
+      }
+    },
+    {
+      "tick": 401,
+      "id": 24,
+      "kind": "commandRejected",
+      "payload": {
+        "side": "A",
+        "seq": 7,
+        "commandId": "A-7",
+        "command": { "kind": "scan", "payload": { "zone": "mid-r" } },
+        "reason": "insufficientSupply"
+      }
+    },
+    {
+      "tick": 401,
+      "id": 25,
+      "kind": "unitMoved",
+      "payload": { "entityId": 2, "side": "A", "from": "a-hq", "to": "a-l", "cause": "command" }
+    },
+    {
+      "tick": 401,
+      "id": 26,
+      "kind": "unitMoved",
+      "payload": { "entityId": 3, "side": "A", "from": "a-hq", "to": "a-l", "cause": "command" }
+    },
+    {
+      "tick": 401,
+      "id": 27,
+      "kind": "unitMoved",
+      "payload": { "entityId": 5, "side": "A", "from": "a-hq", "to": "a-l", "cause": "command" }
+    },
+    {
+      "tick": 401,
+      "id": 28,
+      "kind": "unitMoved",
+      "payload": { "entityId": 6, "side": "A", "from": "a-hq", "to": "a-l", "cause": "command" }
+    },
+    {
+      "tick": 451,
+      "id": 29,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 7, "side": "A", "unitType": "infantry", "zone": "a-hq" }
+    },
+    {
+      "tick": 481,
+      "id": 30,
+      "kind": "unitMoved",
+      "payload": { "entityId": 4, "side": "B", "from": "mid-r", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 481,
+      "id": 31,
       "kind": "contactAppeared",
       "payload": {
         "viewerSide": "A",
-        "contactId": "A-c1",
+        "contactId": "a-c2",
         "zone": "mid-l",
         "size": "small",
         "isDecoy": false,
@@ -79,157 +310,84 @@
       }
     },
     {
-      "tick": 340,
-      "id": 5,
-      "kind": "commandAccepted",
-      "payload": {
-        "side": "A",
-        "seq": 2,
-        "commandId": "A-2",
-        "command": {
-          "kind": "move",
-          "payload": {
-            "entityIds": [1],
-            "zone": "a-l"
-          }
-        }
-      }
-    },
-    {
-      "tick": 360,
-      "id": 6,
-      "kind": "commandAccepted",
-      "payload": {
-        "side": "A",
-        "seq": 3,
-        "commandId": "A-3",
-        "command": {
-          "kind": "move",
-          "payload": {
-            "entityIds": [1],
-            "zone": "mid-l"
-          }
-        }
-      }
-    },
-    {
-      "tick": 600,
-      "id": 7,
-      "kind": "decoyPlaced",
-      "payload": {
-        "side": "A",
-        "decoyId": 1,
-        "contactId": "B-c1",
-        "zone": "b-r"
-      }
-    },
-    {
-      "tick": 600,
-      "id": 8,
+      "tick": 481,
+      "id": 32,
       "kind": "contactAppeared",
       "payload": {
         "viewerSide": "B",
-        "contactId": "B-c1",
-        "zone": "b-r",
+        "contactId": "b-c1",
+        "zone": "a-l",
         "size": "medium",
-        "isDecoy": true,
-        "decoyOwnerSide": "A"
+        "isDecoy": false,
+        "decoyOwnerSide": null
       }
     },
     {
-      "tick": 640,
-      "id": 9,
+      "tick": 482,
+      "id": 33,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 8,
+        "commandId": "A-8",
+        "command": { "kind": "move", "payload": { "entityIds": [7], "zone": "mid-l" } }
+      }
+    },
+    {
+      "tick": 501,
+      "id": 34,
       "kind": "commandAccepted",
       "payload": {
         "side": "B",
-        "seq": 2,
-        "commandId": "B-2",
-        "command": {
-          "kind": "scan",
-          "payload": {
-            "zone": "b-r"
-          }
-        }
+        "seq": 7,
+        "commandId": "B-7",
+        "command": { "kind": "produce", "payload": { "unitType": "recon" } }
       }
     },
     {
-      "tick": 700,
-      "id": 10,
-      "kind": "commandAccepted",
+      "tick": 501,
+      "id": 35,
+      "kind": "unitMoved",
+      "payload": { "entityId": 2, "side": "A", "from": "a-l", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 501,
+      "id": 36,
+      "kind": "unitMoved",
+      "payload": { "entityId": 3, "side": "A", "from": "a-l", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 501,
+      "id": 37,
+      "kind": "unitMoved",
+      "payload": { "entityId": 5, "side": "A", "from": "a-l", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 501,
+      "id": 38,
+      "kind": "unitMoved",
+      "payload": { "entityId": 6, "side": "A", "from": "a-l", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 501,
+      "id": 39,
+      "kind": "contactCleared",
       "payload": {
-        "side": "B",
-        "seq": 3,
-        "commandId": "B-3",
-        "command": {
-          "kind": "move",
-          "payload": {
-            "entityIds": [2],
-            "zone": "b-hq"
-          }
-        }
+        "viewerSide": "A",
+        "contactId": "a-c2",
+        "zone": "mid-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
       }
     },
     {
-      "tick": 900,
-      "id": 11,
-      "kind": "commandAccepted",
-      "payload": {
-        "side": "A",
-        "seq": 4,
-        "commandId": "A-4",
-        "command": {
-          "kind": "scan",
-          "payload": {
-            "zone": "b-l"
-          }
-        }
-      }
-    },
-    {
-      "tick": 900,
-      "id": 12,
-      "kind": "scanStarted",
-      "payload": {
-        "side": "A",
-        "zone": "b-l",
-        "endsAtTick": 1000
-      }
-    },
-    {
-      "tick": 1000,
-      "id": 13,
-      "kind": "scanResolved",
-      "payload": {
-        "side": "A",
-        "zone": "b-l",
-        "confirmedCount": 1,
-        "decoysExposed": 0
-      }
-    },
-    {
-      "tick": 1100,
-      "id": 14,
-      "kind": "commandAccepted",
-      "payload": {
-        "side": "A",
-        "seq": 5,
-        "commandId": "A-5",
-        "command": {
-          "kind": "move",
-          "payload": {
-            "entityIds": [1],
-            "zone": "a-hq"
-          }
-        }
-      }
-    },
-    {
-      "tick": 1500,
-      "id": 15,
+      "tick": 501,
+      "id": 40,
       "kind": "contactAppeared",
       "payload": {
-        "viewerSide": "B",
-        "contactId": "B-c2",
+        "viewerSide": "A",
+        "contactId": "a-c3",
         "zone": "mid-r",
         "size": "small",
         "isDecoy": false,
@@ -237,30 +395,1537 @@
       }
     },
     {
-      "tick": 1550,
-      "id": 16,
-      "kind": "commandAccepted",
+      "tick": 501,
+      "id": 41,
+      "kind": "contactAppeared",
       "payload": {
-        "side": "B",
-        "seq": 4,
-        "commandId": "B-4",
-        "command": {
-          "kind": "move",
-          "payload": {
-            "entityIds": [2],
-            "zone": "mid-r"
-          }
-        }
+        "viewerSide": "A",
+        "contactId": "a-c1",
+        "zone": "mid-r",
+        "size": "medium",
+        "isDecoy": true,
+        "decoyOwnerSide": "B"
       }
     },
     {
-      "tick": 5400,
-      "id": 17,
-      "kind": "matchEnded",
+      "tick": 501,
+      "id": 42,
+      "kind": "contactCleared",
       "payload": {
-        "winner": "A",
-        "reason": "hqDestroyed"
+        "viewerSide": "B",
+        "contactId": "b-c1",
+        "zone": "a-l",
+        "size": "medium",
+        "isDecoy": false,
+        "decoyOwnerSide": null
       }
+    },
+    {
+      "tick": 502,
+      "id": 43,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 9,
+        "commandId": "A-9",
+        "command": { "kind": "move", "payload": { "entityIds": [2, 3], "zone": "mid-r" } }
+      }
+    },
+    {
+      "tick": 502,
+      "id": 44,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 10,
+        "commandId": "A-10",
+        "command": { "kind": "move", "payload": { "entityIds": [2, 3], "zone": "mid-r" } }
+      }
+    },
+    {
+      "tick": 511,
+      "id": 45,
+      "kind": "unitMoved",
+      "payload": { "entityId": 1, "side": "B", "from": "mid-r", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 511,
+      "id": 46,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c3",
+        "zone": "mid-r",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 530,
+      "id": 47,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 2,
+        "side": "A",
+        "unitType": "infantry",
+        "zone": "mid-l",
+        "killerSide": "B"
+      }
+    },
+    {
+      "tick": 540,
+      "id": 48,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 1,
+        "side": "B",
+        "unitType": "infantry",
+        "zone": "mid-l",
+        "killerSide": "A"
+      }
+    },
+    {
+      "tick": 561,
+      "id": 49,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 8, "side": "B", "unitType": "recon", "zone": "b-hq" }
+    },
+    {
+      "tick": 570,
+      "id": 50,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 3,
+        "side": "A",
+        "unitType": "infantry",
+        "zone": "mid-l",
+        "killerSide": "B"
+      }
+    },
+    {
+      "tick": 581,
+      "id": 51,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 8,
+        "commandId": "B-8",
+        "command": { "kind": "move", "payload": { "entityIds": [8], "zone": "mid-l" } }
+      }
+    },
+    {
+      "tick": 582,
+      "id": 52,
+      "kind": "unitMoved",
+      "payload": { "entityId": 7, "side": "A", "from": "a-hq", "to": "a-l", "cause": "command" }
+    },
+    {
+      "tick": 582,
+      "id": 53,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "b-c2",
+        "zone": "a-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 601,
+      "id": 54,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 11,
+        "commandId": "A-11",
+        "command": { "kind": "decoy", "payload": { "zone": "mid-l" } }
+      }
+    },
+    {
+      "tick": 601,
+      "id": 55,
+      "kind": "decoyPlaced",
+      "payload": { "side": "A", "decoyId": 2, "contactId": "b-c3", "zone": "mid-l" }
+    },
+    {
+      "tick": 610,
+      "id": 56,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 5,
+        "side": "A",
+        "unitType": "infantry",
+        "zone": "mid-l",
+        "killerSide": "B"
+      }
+    },
+    {
+      "tick": 641,
+      "id": 57,
+      "kind": "unitMoved",
+      "payload": { "entityId": 8, "side": "B", "from": "b-hq", "to": "b-l", "cause": "command" }
+    },
+    {
+      "tick": 641,
+      "id": 58,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c4",
+        "zone": "b-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 642,
+      "id": 59,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 12,
+        "commandId": "A-12",
+        "command": { "kind": "move", "payload": { "entityIds": [6], "zone": "b-l" } }
+      }
+    },
+    {
+      "tick": 650,
+      "id": 60,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 6,
+        "side": "A",
+        "unitType": "infantry",
+        "zone": "mid-l",
+        "killerSide": "B"
+      }
+    },
+    {
+      "tick": 650,
+      "id": 61,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c4",
+        "zone": "b-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 650,
+      "id": 62,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c5",
+        "zone": "mid-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 650,
+      "id": 63,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c1",
+        "zone": "mid-r",
+        "size": "medium",
+        "isDecoy": true,
+        "decoyOwnerSide": "B"
+      }
+    },
+    {
+      "tick": 681,
+      "id": 64,
+      "kind": "decoyExpired",
+      "payload": { "side": "B", "decoyId": 1, "contactId": "a-c1", "zone": "mid-r" }
+    },
+    {
+      "tick": 682,
+      "id": 65,
+      "kind": "unitMoved",
+      "payload": { "entityId": 7, "side": "A", "from": "a-l", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 682,
+      "id": 66,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c5",
+        "zone": "mid-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 682,
+      "id": 67,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c6",
+        "zone": "b-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 682,
+      "id": 68,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "b-c2",
+        "zone": "a-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 683,
+      "id": 69,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 13,
+        "commandId": "A-13",
+        "command": { "kind": "move", "payload": { "entityIds": [7], "zone": "b-l" } }
+      }
+    },
+    {
+      "tick": 690,
+      "id": 70,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 4,
+        "side": "B",
+        "unitType": "armor",
+        "zone": "mid-l",
+        "killerSide": "A"
+      }
+    },
+    {
+      "tick": 701,
+      "id": 71,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 9,
+        "commandId": "B-9",
+        "command": { "kind": "produce", "payload": { "unitType": "infantry" } }
+      }
+    },
+    {
+      "tick": 701,
+      "id": 72,
+      "kind": "unitMoved",
+      "payload": { "entityId": 8, "side": "B", "from": "b-l", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 701,
+      "id": 73,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c6",
+        "zone": "b-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 751,
+      "id": 74,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 9, "side": "B", "unitType": "infantry", "zone": "b-hq" }
+    },
+    {
+      "tick": 760,
+      "id": 75,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 8,
+        "side": "B",
+        "unitType": "recon",
+        "zone": "mid-l",
+        "killerSide": "A"
+      }
+    },
+    {
+      "tick": 761,
+      "id": 76,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 10,
+        "commandId": "B-10",
+        "command": { "kind": "move", "payload": { "entityIds": [9], "zone": "mid-l" } }
+      }
+    },
+    {
+      "tick": 783,
+      "id": 77,
+      "kind": "unitMoved",
+      "payload": { "entityId": 7, "side": "A", "from": "mid-l", "to": "b-l", "cause": "command" }
+    },
+    {
+      "tick": 783,
+      "id": 78,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c7",
+        "zone": "b-hq",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 783,
+      "id": 79,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "b-c4",
+        "zone": "b-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 784,
+      "id": 80,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 14,
+        "commandId": "A-14",
+        "command": { "kind": "move", "payload": { "entityIds": [7], "zone": "b-hq" } }
+      }
+    },
+    {
+      "tick": 801,
+      "id": 81,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 11,
+        "commandId": "B-11",
+        "command": { "kind": "scan", "payload": { "zone": "b-l" } }
+      }
+    },
+    {
+      "tick": 801,
+      "id": 82,
+      "kind": "scanStarted",
+      "payload": { "side": "B", "zone": "b-l", "endsAtTick": 901 }
+    },
+    {
+      "tick": 801,
+      "id": 83,
+      "kind": "scanResolved",
+      "payload": { "side": "B", "zone": "b-l", "confirmedCount": 1, "decoysExposed": 0 }
+    },
+    {
+      "tick": 801,
+      "id": 84,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "b-c4",
+        "zone": "b-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 821,
+      "id": 85,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 12,
+        "commandId": "B-12",
+        "command": { "kind": "move", "payload": { "entityIds": [9], "zone": "b-l" } }
+      }
+    },
+    {
+      "tick": 861,
+      "id": 86,
+      "kind": "unitMoved",
+      "payload": { "entityId": 9, "side": "B", "from": "b-hq", "to": "b-l", "cause": "command" }
+    },
+    {
+      "tick": 861,
+      "id": 87,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c7",
+        "zone": "b-hq",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 861,
+      "id": 88,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "b-c3",
+        "zone": "mid-l",
+        "size": "medium",
+        "isDecoy": true,
+        "decoyOwnerSide": "A"
+      }
+    },
+    {
+      "tick": 884,
+      "id": 89,
+      "kind": "unitMoved",
+      "payload": { "entityId": 7, "side": "A", "from": "b-l", "to": "b-hq", "cause": "command" }
+    },
+    {
+      "tick": 884,
+      "id": 90,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c8",
+        "zone": "b-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 884,
+      "id": 91,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "b-c5",
+        "zone": "b-hq",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 885,
+      "id": 92,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 15,
+        "commandId": "A-15",
+        "command": { "kind": "move", "payload": { "entityIds": [7], "zone": "b-l" } }
+      }
+    },
+    {
+      "tick": 890,
+      "id": 93,
+      "kind": "hqDamaged",
+      "payload": {
+        "structureId": "hq-b",
+        "side": "B",
+        "attackerSide": "A",
+        "damageTenths": 100,
+        "remainingHpTenths": 14900
+      }
+    },
+    {
+      "tick": 900,
+      "id": 94,
+      "kind": "hqDamaged",
+      "payload": {
+        "structureId": "hq-b",
+        "side": "B",
+        "attackerSide": "A",
+        "damageTenths": 100,
+        "remainingHpTenths": 14800
+      }
+    },
+    {
+      "tick": 901,
+      "id": 95,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 16,
+        "commandId": "A-16",
+        "command": { "kind": "produce", "payload": { "unitType": "infantry" } }
+      }
+    },
+    {
+      "tick": 901,
+      "id": 96,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 13,
+        "commandId": "B-13",
+        "command": { "kind": "move", "payload": { "entityIds": [9], "zone": "b-hq" } }
+      }
+    },
+    {
+      "tick": 910,
+      "id": 97,
+      "kind": "hqDamaged",
+      "payload": {
+        "structureId": "hq-b",
+        "side": "B",
+        "attackerSide": "A",
+        "damageTenths": 100,
+        "remainingHpTenths": 14700
+      }
+    },
+    {
+      "tick": 920,
+      "id": 98,
+      "kind": "hqDamaged",
+      "payload": {
+        "structureId": "hq-b",
+        "side": "B",
+        "attackerSide": "A",
+        "damageTenths": 100,
+        "remainingHpTenths": 14600
+      }
+    },
+    {
+      "tick": 930,
+      "id": 99,
+      "kind": "hqDamaged",
+      "payload": {
+        "structureId": "hq-b",
+        "side": "B",
+        "attackerSide": "A",
+        "damageTenths": 100,
+        "remainingHpTenths": 14500
+      }
+    },
+    {
+      "tick": 940,
+      "id": 100,
+      "kind": "hqDamaged",
+      "payload": {
+        "structureId": "hq-b",
+        "side": "B",
+        "attackerSide": "A",
+        "damageTenths": 100,
+        "remainingHpTenths": 14400
+      }
+    },
+    {
+      "tick": 950,
+      "id": 101,
+      "kind": "hqDamaged",
+      "payload": {
+        "structureId": "hq-b",
+        "side": "B",
+        "attackerSide": "A",
+        "damageTenths": 100,
+        "remainingHpTenths": 14300
+      }
+    },
+    {
+      "tick": 951,
+      "id": 102,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 10, "side": "A", "unitType": "infantry", "zone": "a-hq" }
+    },
+    {
+      "tick": 960,
+      "id": 103,
+      "kind": "hqDamaged",
+      "payload": {
+        "structureId": "hq-b",
+        "side": "B",
+        "attackerSide": "A",
+        "damageTenths": 100,
+        "remainingHpTenths": 14200
+      }
+    },
+    {
+      "tick": 970,
+      "id": 104,
+      "kind": "hqDamaged",
+      "payload": {
+        "structureId": "hq-b",
+        "side": "B",
+        "attackerSide": "A",
+        "damageTenths": 100,
+        "remainingHpTenths": 14100
+      }
+    },
+    {
+      "tick": 980,
+      "id": 105,
+      "kind": "hqDamaged",
+      "payload": {
+        "structureId": "hq-b",
+        "side": "B",
+        "attackerSide": "A",
+        "damageTenths": 100,
+        "remainingHpTenths": 14000
+      }
+    },
+    {
+      "tick": 985,
+      "id": 106,
+      "kind": "unitMoved",
+      "payload": { "entityId": 7, "side": "A", "from": "b-hq", "to": "b-l", "cause": "command" }
+    },
+    {
+      "tick": 985,
+      "id": 107,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c8",
+        "zone": "b-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 985,
+      "id": 108,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "b-c5",
+        "zone": "b-hq",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 1001,
+      "id": 109,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "b-c3",
+        "zone": "mid-l",
+        "size": "medium",
+        "isDecoy": true,
+        "decoyOwnerSide": "A"
+      }
+    },
+    {
+      "tick": 1001,
+      "id": 110,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 14,
+        "commandId": "B-14",
+        "command": { "kind": "move", "payload": { "entityIds": [9], "zone": "b-l" } }
+      }
+    },
+    {
+      "tick": 1001,
+      "id": 111,
+      "kind": "decoyExpired",
+      "payload": { "side": "A", "decoyId": 2, "contactId": "b-c3", "zone": "mid-l" }
+    },
+    {
+      "tick": 1010,
+      "id": 112,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 7,
+        "side": "A",
+        "unitType": "infantry",
+        "zone": "b-l",
+        "killerSide": "B"
+      }
+    },
+    {
+      "tick": 1021,
+      "id": 113,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 15,
+        "commandId": "B-15",
+        "command": { "kind": "move", "payload": { "entityIds": [9], "zone": "mid-l" } }
+      }
+    },
+    {
+      "tick": 1121,
+      "id": 114,
+      "kind": "unitMoved",
+      "payload": { "entityId": 9, "side": "B", "from": "b-l", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 1181,
+      "id": 115,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 16,
+        "commandId": "B-16",
+        "command": { "kind": "decoy", "payload": { "zone": "mid-l" } }
+      }
+    },
+    {
+      "tick": 1181,
+      "id": 116,
+      "kind": "decoyPlaced",
+      "payload": { "side": "B", "decoyId": 3, "contactId": "a-c9", "zone": "mid-l" }
+    },
+    {
+      "tick": 1201,
+      "id": 117,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 17,
+        "commandId": "A-17",
+        "command": { "kind": "produce", "payload": { "unitType": "infantry" } }
+      }
+    },
+    {
+      "tick": 1220,
+      "id": 118,
+      "kind": "nodeCaptured",
+      "payload": { "nodeId": "node-mid-l", "zone": "mid-l", "side": "B", "previousOwner": null }
+    },
+    {
+      "tick": 1251,
+      "id": 119,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 11, "side": "A", "unitType": "infantry", "zone": "a-hq" }
+    },
+    {
+      "tick": 1301,
+      "id": 120,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 17,
+        "commandId": "B-17",
+        "command": { "kind": "produce", "payload": { "unitType": "armor" } }
+      }
+    },
+    {
+      "tick": 1401,
+      "id": 121,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 18,
+        "commandId": "B-18",
+        "command": { "kind": "produce", "payload": { "unitType": "recon" } }
+      }
+    },
+    {
+      "tick": 1401,
+      "id": 122,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 12, "side": "B", "unitType": "armor", "zone": "b-hq" }
+    },
+    {
+      "tick": 1461,
+      "id": 123,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 13, "side": "B", "unitType": "recon", "zone": "b-hq" }
+    },
+    {
+      "tick": 1501,
+      "id": 124,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 18,
+        "commandId": "A-18",
+        "command": { "kind": "produce", "payload": { "unitType": "infantry" } }
+      }
+    },
+    {
+      "tick": 1551,
+      "id": 125,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 14, "side": "A", "unitType": "infantry", "zone": "a-hq" }
+    },
+    {
+      "tick": 1581,
+      "id": 126,
+      "kind": "decoyExpired",
+      "payload": { "side": "B", "decoyId": 3, "contactId": "a-c9", "zone": "mid-l" }
+    },
+    {
+      "tick": 1801,
+      "id": 127,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 19,
+        "commandId": "A-19",
+        "command": { "kind": "produce", "payload": { "unitType": "infantry" } }
+      }
+    },
+    {
+      "tick": 1801,
+      "id": 128,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 20,
+        "commandId": "A-20",
+        "command": { "kind": "move", "payload": { "entityIds": [10, 11, 14], "zone": "mid-l" } }
+      }
+    },
+    {
+      "tick": 1801,
+      "id": 129,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 19,
+        "commandId": "B-19",
+        "command": { "kind": "produce", "payload": { "unitType": "artillery" } }
+      }
+    },
+    {
+      "tick": 1851,
+      "id": 130,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 15, "side": "A", "unitType": "infantry", "zone": "a-hq" }
+    },
+    {
+      "tick": 1901,
+      "id": 131,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 20,
+        "commandId": "B-20",
+        "command": { "kind": "produce", "payload": { "unitType": "infantry" } }
+      }
+    },
+    {
+      "tick": 1901,
+      "id": 132,
+      "kind": "unitMoved",
+      "payload": { "entityId": 10, "side": "A", "from": "a-hq", "to": "a-l", "cause": "command" }
+    },
+    {
+      "tick": 1901,
+      "id": 133,
+      "kind": "unitMoved",
+      "payload": { "entityId": 11, "side": "A", "from": "a-hq", "to": "a-l", "cause": "command" }
+    },
+    {
+      "tick": 1901,
+      "id": 134,
+      "kind": "unitMoved",
+      "payload": { "entityId": 14, "side": "A", "from": "a-hq", "to": "a-l", "cause": "command" }
+    },
+    {
+      "tick": 1901,
+      "id": 135,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c10",
+        "zone": "mid-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 1901,
+      "id": 136,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "b-c6",
+        "zone": "a-l",
+        "size": "medium",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 1902,
+      "id": 137,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 21,
+        "commandId": "A-21",
+        "command": { "kind": "move", "payload": { "entityIds": [15], "zone": "mid-l" } }
+      }
+    },
+    {
+      "tick": 1921,
+      "id": 138,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 21,
+        "commandId": "B-21",
+        "command": { "kind": "scan", "payload": { "zone": "a-l" } }
+      }
+    },
+    {
+      "tick": 1921,
+      "id": 139,
+      "kind": "scanStarted",
+      "payload": { "side": "B", "zone": "a-l", "endsAtTick": 2021 }
+    },
+    {
+      "tick": 1921,
+      "id": 140,
+      "kind": "scanResolved",
+      "payload": { "side": "B", "zone": "a-l", "confirmedCount": 3, "decoysExposed": 0 }
+    },
+    {
+      "tick": 1921,
+      "id": 141,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 16, "side": "B", "unitType": "artillery", "zone": "b-hq" }
+    },
+    {
+      "tick": 1921,
+      "id": 142,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "b-c6",
+        "zone": "a-l",
+        "size": "medium",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 1941,
+      "id": 143,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 22,
+        "commandId": "B-22",
+        "command": { "kind": "move", "payload": { "entityIds": [9, 12, 13, 16], "zone": "a-l" } }
+      }
+    },
+    {
+      "tick": 1971,
+      "id": 144,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 17, "side": "B", "unitType": "infantry", "zone": "b-hq" }
+    },
+    {
+      "tick": 2001,
+      "id": 145,
+      "kind": "unitMoved",
+      "payload": { "entityId": 10, "side": "A", "from": "a-l", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 2001,
+      "id": 146,
+      "kind": "unitMoved",
+      "payload": { "entityId": 11, "side": "A", "from": "a-l", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 2001,
+      "id": 147,
+      "kind": "unitMoved",
+      "payload": { "entityId": 13, "side": "B", "from": "b-hq", "to": "b-l", "cause": "command" }
+    },
+    {
+      "tick": 2001,
+      "id": 148,
+      "kind": "unitMoved",
+      "payload": { "entityId": 14, "side": "A", "from": "a-l", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 2001,
+      "id": 149,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c10",
+        "zone": "mid-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 2001,
+      "id": 150,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c11",
+        "zone": "b-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 2002,
+      "id": 151,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 22,
+        "commandId": "A-22",
+        "command": { "kind": "move", "payload": { "entityIds": [10, 11], "zone": "b-l" } }
+      }
+    },
+    {
+      "tick": 2002,
+      "id": 152,
+      "kind": "unitMoved",
+      "payload": { "entityId": 15, "side": "A", "from": "a-hq", "to": "a-l", "cause": "command" }
+    },
+    {
+      "tick": 2020,
+      "id": 153,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 9,
+        "side": "B",
+        "unitType": "infantry",
+        "zone": "mid-l",
+        "killerSide": "A"
+      }
+    },
+    {
+      "tick": 2021,
+      "id": 154,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 23,
+        "commandId": "B-23",
+        "command": { "kind": "move", "payload": { "entityIds": [13, 12, 16, 17], "zone": "mid-l" } }
+      }
+    },
+    {
+      "tick": 2021,
+      "id": 155,
+      "kind": "unitMoved",
+      "payload": { "entityId": 12, "side": "B", "from": "b-hq", "to": "b-l", "cause": "command" }
+    },
+    {
+      "tick": 2061,
+      "id": 156,
+      "kind": "unitMoved",
+      "payload": { "entityId": 13, "side": "B", "from": "b-l", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 2061,
+      "id": 157,
+      "kind": "unitMoved",
+      "payload": { "entityId": 16, "side": "B", "from": "b-hq", "to": "b-l", "cause": "command" }
+    },
+    {
+      "tick": 2080,
+      "id": 158,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 13,
+        "side": "B",
+        "unitType": "recon",
+        "zone": "mid-l",
+        "killerSide": "A"
+      }
+    },
+    {
+      "tick": 2080,
+      "id": 159,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "b-c7",
+        "zone": "mid-l",
+        "size": "medium",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 2101,
+      "id": 160,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 23,
+        "commandId": "A-23",
+        "command": { "kind": "produce", "payload": { "unitType": "infantry" } }
+      }
+    },
+    {
+      "tick": 2101,
+      "id": 161,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 24,
+        "commandId": "B-24",
+        "command": { "kind": "produce", "payload": { "unitType": "recon" } }
+      }
+    },
+    {
+      "tick": 2101,
+      "id": 162,
+      "kind": "unitMoved",
+      "payload": { "entityId": 12, "side": "B", "from": "b-l", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 2101,
+      "id": 163,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "b-c7",
+        "zone": "mid-l",
+        "size": "medium",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 2101,
+      "id": 164,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "b-c8",
+        "zone": "a-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 2102,
+      "id": 165,
+      "kind": "unitMoved",
+      "payload": { "entityId": 10, "side": "A", "from": "mid-l", "to": "b-l", "cause": "command" }
+    },
+    {
+      "tick": 2102,
+      "id": 166,
+      "kind": "unitMoved",
+      "payload": { "entityId": 11, "side": "A", "from": "mid-l", "to": "b-l", "cause": "command" }
+    },
+    {
+      "tick": 2102,
+      "id": 167,
+      "kind": "unitMoved",
+      "payload": { "entityId": 15, "side": "A", "from": "a-l", "to": "mid-l", "cause": "command" }
+    },
+    {
+      "tick": 2102,
+      "id": 168,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c11",
+        "zone": "b-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 2102,
+      "id": 169,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c12",
+        "zone": "b-hq",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 2102,
+      "id": 170,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "B",
+        "contactId": "b-c8",
+        "zone": "a-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 2103,
+      "id": 171,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 24,
+        "commandId": "A-24",
+        "command": { "kind": "move", "payload": { "entityIds": [10, 11], "zone": "b-hq" } }
+      }
+    },
+    {
+      "tick": 2120,
+      "id": 172,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 10,
+        "side": "A",
+        "unitType": "infantry",
+        "zone": "b-l",
+        "killerSide": "B"
+      }
+    },
+    {
+      "tick": 2121,
+      "id": 173,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 25,
+        "commandId": "B-25",
+        "command": { "kind": "move", "payload": { "entityIds": [16, 12], "zone": "b-l" } }
+      }
+    },
+    {
+      "tick": 2121,
+      "id": 174,
+      "kind": "unitMoved",
+      "payload": { "entityId": 17, "side": "B", "from": "b-hq", "to": "b-l", "cause": "command" }
+    },
+    {
+      "tick": 2121,
+      "id": 175,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c12",
+        "zone": "b-hq",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 2130,
+      "id": 176,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 14,
+        "side": "A",
+        "unitType": "infantry",
+        "zone": "mid-l",
+        "killerSide": "B"
+      }
+    },
+    {
+      "tick": 2139,
+      "id": 177,
+      "kind": "nodeCaptured",
+      "payload": { "nodeId": "node-mid-l", "zone": "mid-l", "side": "A", "previousOwner": "B" }
+    },
+    {
+      "tick": 2140,
+      "id": 178,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 16,
+        "side": "B",
+        "unitType": "artillery",
+        "zone": "b-l",
+        "killerSide": "A"
+      }
+    },
+    {
+      "tick": 2141,
+      "id": 179,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 26,
+        "commandId": "B-26",
+        "command": { "kind": "decoy", "payload": { "zone": "mid-l" } }
+      }
+    },
+    {
+      "tick": 2141,
+      "id": 180,
+      "kind": "decoyPlaced",
+      "payload": { "side": "B", "decoyId": 4, "contactId": "a-c13", "zone": "mid-l" }
+    },
+    {
+      "tick": 2151,
+      "id": 181,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 18, "side": "A", "unitType": "infantry", "zone": "a-hq" }
+    },
+    {
+      "tick": 2161,
+      "id": 182,
+      "kind": "unitSpawned",
+      "payload": { "entityId": 19, "side": "B", "unitType": "recon", "zone": "b-hq" }
+    },
+    {
+      "tick": 2161,
+      "id": 183,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c14",
+        "zone": "b-hq",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 2162,
+      "id": 184,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "A",
+        "seq": 25,
+        "commandId": "A-25",
+        "command": { "kind": "move", "payload": { "entityIds": [15, 18], "zone": "b-hq" } }
+      }
+    },
+    {
+      "tick": 2170,
+      "id": 185,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 15,
+        "side": "A",
+        "unitType": "infantry",
+        "zone": "mid-l",
+        "killerSide": "B"
+      }
+    },
+    {
+      "tick": 2170,
+      "id": 186,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c15",
+        "zone": "mid-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 2170,
+      "id": 187,
+      "kind": "contactAppeared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c13",
+        "zone": "mid-l",
+        "size": "medium",
+        "isDecoy": true,
+        "decoyOwnerSide": "B"
+      }
+    },
+    {
+      "tick": 2181,
+      "id": 188,
+      "kind": "commandAccepted",
+      "payload": {
+        "side": "B",
+        "seq": 27,
+        "commandId": "B-27",
+        "command": { "kind": "move", "payload": { "entityIds": [19], "zone": "mid-l" } }
+      }
+    },
+    {
+      "tick": 2200,
+      "id": 189,
+      "kind": "unitDestroyed",
+      "payload": {
+        "entityId": 11,
+        "side": "A",
+        "unitType": "infantry",
+        "zone": "b-l",
+        "killerSide": "B"
+      }
+    },
+    {
+      "tick": 2200,
+      "id": 190,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c14",
+        "zone": "b-hq",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 2200,
+      "id": 191,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c15",
+        "zone": "mid-l",
+        "size": "small",
+        "isDecoy": false,
+        "decoyOwnerSide": null
+      }
+    },
+    {
+      "tick": 2200,
+      "id": 192,
+      "kind": "contactCleared",
+      "payload": {
+        "viewerSide": "A",
+        "contactId": "a-c13",
+        "zone": "mid-l",
+        "size": "medium",
+        "isDecoy": true,
+        "decoyOwnerSide": "B"
+      }
+    },
+    {
+      "tick": 4780,
+      "id": 410,
+      "kind": "matchEnded",
+      "payload": { "winner": "B", "reason": "hqDestroyed" }
     }
   ]
 }

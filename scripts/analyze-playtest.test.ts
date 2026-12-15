@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cp1Content } from '@frontline-signal/content';
 import {
+  buildPlayerView,
+  createWorld,
   runReplay,
   type Command,
   type CommandBody,
@@ -19,6 +21,7 @@ import {
   type ZoneId,
 } from '@frontline-signal/sim';
 import { describe, expect, it } from 'vitest';
+import { buildEventExport } from '../apps/web/src/export';
 import {
   NOT_MEASURED,
   analyzeMatch,
@@ -402,18 +405,36 @@ describe('事件紀錄檔與 CLI', () => {
       summary: ReturnType<typeof summarize>;
     };
     const analysis = output.matches[0]?.analysis;
-    expect(analysis?.intelInfluence).toMatchObject({ intelEvents: 2, matched: 1 });
-    expect(analysis?.decoyEffect).toMatchObject({ decoysPlaced: 1, lured: 1 });
-    expect(analysis?.matchLength).toEqual({ endTick: 5400, minutes: 9 });
+    expect(analysis?.intelInfluence).toMatchObject({ intelEvents: 14, matched: 12 });
+    expect(analysis?.decoyEffect).toMatchObject({
+      decoysPlaced: 1,
+      decoyContactsSeenByAi: 1,
+      lured: 1,
+    });
+    expect(analysis?.matchLength).toEqual({ endTick: 4780, minutes: 4780 / 600 });
     expect(output.summary.decoyEffect.rate).toBe(1);
   });
 
   it('CLI 文字報告；沒有玩家方時要求 --player', () => {
     const run = spawnSync(process.execPath, [script, sample], { encoding: 'utf8' });
     expect(run.status, run.stderr).toBe(0);
-    expect(run.stdout).toContain('局長：9.00 分鐘');
+    expect(run.stdout).toContain('局長：7.97 分鐘');
     const noFile = spawnSync(process.execPath, [script], { encoding: 'utf8' });
     expect(noFile.status).toBe(2);
+  });
+
+  it('fixture 是前端匯出格式：欄位與 buildEventExport 一致、rulesVersion 為目前內容資料', () => {
+    const data = JSON.parse(readFileSync(sample, 'utf8')) as Record<string, unknown>;
+    const reference = buildEventExport(
+      buildPlayerView(createWorld(cp1Content, 1), 'A'),
+      [],
+      1,
+    ) as unknown as Record<string, unknown>;
+    expect(Object.keys(data).sort()).toEqual(Object.keys(reference).sort());
+    expect(data['schemaVersion']).toBe(reference['schemaVersion']);
+    expect(data['rulesVersion']).toBe(cp1Content.rules.rulesVersion);
+    expect(data['outcome']).not.toBeNull();
+    expect(parseEventLog(data).events.at(-1)?.kind).toBe('matchEnded');
   });
 
   it('parseEventLog 讀前端匯出的 schemaVersion、seed、exportedAtTick；不支援的版本與非整數欄位會拒絕', () => {
