@@ -10,5 +10,9 @@
     "build:pages": "tsc -p tsconfig.json && vite build --base /frontline-signal/",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@frontline-signal/content": "0.0.0",
+    "@frontline-signal/sim": "0.0.0"
   }
 }
