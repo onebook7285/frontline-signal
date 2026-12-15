@@ -1,8 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cp1Content } from '@frontline-signal/content';
 import {
+  buildPlayerView,
+  createWorld,
   runReplay,
   type Command,
   type CommandBody,
@@ -17,11 +21,13 @@ import {
   type ZoneId,
 } from '@frontline-signal/sim';
 import { describe, expect, it } from 'vitest';
+import { buildEventExport } from '../apps/web/src/export';
 import {
   NOT_MEASURED,
   analyzeMatch,
   buildAdjacency,
   parseEventLog,
+  rulesVersionWarning,
   summarize,
 } from './analyze-playtest.mjs';
 
@@ -399,17 +405,78 @@ describe('事件紀錄檔與 CLI', () => {
       summary: ReturnType<typeof summarize>;
     };
     const analysis = output.matches[0]?.analysis;
-    expect(analysis?.intelInfluence).toMatchObject({ intelEvents: 2, matched: 1 });
-    expect(analysis?.decoyEffect).toMatchObject({ decoysPlaced: 1, lured: 1 });
-    expect(analysis?.matchLength).toEqual({ endTick: 5400, minutes: 9 });
+    expect(analysis?.intelInfluence).toMatchObject({ intelEvents: 14, matched: 12 });
+    expect(analysis?.decoyEffect).toMatchObject({
+      decoysPlaced: 1,
+      decoyContactsSeenByAi: 1,
+      lured: 1,
+    });
+    expect(analysis?.matchLength).toEqual({ endTick: 4780, minutes: 4780 / 600 });
     expect(output.summary.decoyEffect.rate).toBe(1);
   });
 
   it('CLI 文字報告；沒有玩家方時要求 --player', () => {
     const run = spawnSync(process.execPath, [script, sample], { encoding: 'utf8' });
     expect(run.status, run.stderr).toBe(0);
-    expect(run.stdout).toContain('局長：9.00 分鐘');
+    expect(run.stdout).toContain('局長：7.97 分鐘');
     const noFile = spawnSync(process.execPath, [script], { encoding: 'utf8' });
     expect(noFile.status).toBe(2);
+  });
+
+  it('fixture 是前端匯出格式：欄位與 buildEventExport 一致、rulesVersion 為目前內容資料', () => {
+    const data = JSON.parse(readFileSync(sample, 'utf8')) as Record<string, unknown>;
+    const reference = buildEventExport(
+      buildPlayerView(createWorld(cp1Content, 1), 'A'),
+      [],
+      1,
+    ) as unknown as Record<string, unknown>;
+    expect(Object.keys(data).sort()).toEqual(Object.keys(reference).sort());
+    expect(data['schemaVersion']).toBe(reference['schemaVersion']);
+    expect(data['rulesVersion']).toBe(cp1Content.rules.rulesVersion);
+    expect(data['outcome']).not.toBeNull();
+    expect(parseEventLog(data).events.at(-1)?.kind).toBe('matchEnded');
+  });
+
+  it('parseEventLog 讀前端匯出的 schemaVersion、seed、exportedAtTick；不支援的版本與非整數欄位會拒絕', () => {
+    const data = JSON.parse(readFileSync(sample, 'utf8')) as Record<string, unknown>;
+    const parsed = parseEventLog(data);
+    expect(parsed.schemaVersion).toBe(data['schemaVersion']);
+    expect(parsed.seed).toBe(data['seed']);
+    expect(parsed.exportedAtTick).toBe(data['exportedAtTick']);
+    expect(parseEventLog({ events: [] })).toMatchObject({
+      schemaVersion: null,
+      seed: null,
+      exportedAtTick: null,
+    });
+    expect(() => parseEventLog({ ...data, schemaVersion: 2 })).toThrow(/schemaVersion/);
+    expect(() => parseEventLog({ ...data, seed: 'x' })).toThrow(/seed/);
+    expect(() => parseEventLog({ ...data, exportedAtTick: 1.5 })).toThrow(/exportedAtTick/);
+  });
+
+  it('rulesVersionWarning：不同才警告，相同或沒記錄不警告', () => {
+    const current = cp1Content.rules.rulesVersion;
+    expect(rulesVersionWarning('a.json', current, current)).toBeNull();
+    expect(rulesVersionWarning('a.json', null, current)).toBeNull();
+    const warning = rulesVersionWarning('a.json', 'old.0', current);
+    expect(warning).toContain('a.json');
+    expect(warning).toContain('old.0');
+    expect(warning).toContain(current);
+  });
+
+  it('CLI：rulesVersion 不符時在 stderr 印警告，仍照常分析並回傳 0', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'analyze-playtest-'));
+    try {
+      const data = JSON.parse(readFileSync(sample, 'utf8')) as Record<string, unknown>;
+      const mismatched = join(dir, 'old-rules.json');
+      writeFileSync(mismatched, JSON.stringify({ ...data, rulesVersion: 'old.0' }));
+      const run = spawnSync(process.execPath, [script, mismatched, sample], { encoding: 'utf8' });
+      expect(run.status, run.stderr).toBe(0);
+      expect(run.stderr).toContain('警告：old-rules.json 的 rulesVersion（old.0）');
+      expect(run.stderr).not.toContain('sample-export.json');
+      expect(run.stdout).toContain('old-rules.json（玩家');
+      expect(run.stdout).toContain('彙總（2 局）');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
