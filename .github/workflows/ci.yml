@@ -47,9 +47,13 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - run: npm run test:e2e:perf
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: e2e-screenshots
-          path: test-results/*.png
+          path: |
+            test-results/*.png
+            test-results/wardesk-play.webm
+            test-results/wardesk-performance.json
           if-no-files-found: ignore

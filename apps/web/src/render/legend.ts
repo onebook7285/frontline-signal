@@ -28,7 +28,7 @@ export function createLegend(content: ContentBundle): HTMLElement {
     item('legend-control legend-own', '我方'),
     item('legend-control legend-enemy', '敵方'),
     item('legend-control legend-neutral', '中立'),
-    item('legend-hq', 'HQ'),
+    item('legend-hq', '⌂ HQ'),
     item('legend-node', '⬡ 補給節點'),
   );
 
