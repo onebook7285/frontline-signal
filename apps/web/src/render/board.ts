@@ -10,19 +10,24 @@ import type {
 import { lastKnownOpacity, lastKnownRemainingSeconds, ticksToSeconds } from '../format';
 import type { PlayerSide } from '../game/types';
 import { INTEL_OVERFLOW_WIDTH, intelPillWidth, layoutIntelPills } from './intel';
+import { unitShape } from './shapes';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-const ZONE_W = 220;
-const ZONE_H = 150;
-const CELL_W = 240;
-const CELL_H = 170;
-const PAD = 10;
+// CP1-06b：3 欄 × 5 列的密集版型。區塊縮短、敵我棋子並排，
+// 讓 1280×800／1024×768／768×1024 都能在不捲動的情況下看到整張地圖。
+const ZONE_W = 235;
+const ZONE_H = 94;
+const CELL_W = 245;
+const CELL_H = 101;
+const PAD = 6;
 const TOKEN = 44;
 const TOKEN_GAP = 4;
-const TOKEN_X = 6;
-const OWN_ROW_Y = 44;
-const ENEMY_ROW_Y = 96;
+const OWN_TOKEN_X = 6;
+const TOKEN_Y = 18;
+const INTEL_Y = 70;
+const ENEMY_MARKER_W = 30;
+const ENEMY_MARKER_GAP = 2;
 
 export type TargetingMode = 'none' | 'scan' | 'decoy';
 
@@ -70,18 +75,7 @@ function label(text: string, attrs: Record<string, string | number>): SVGTextEle
 }
 
 function shapeFor(unitType: UnitTypeId): SVGElement {
-  switch (unitType) {
-    case 'infantry':
-      return svg('circle', { class: 'token-shape', cx: 13, cy: 15, r: 7 });
-    case 'recon':
-      return svg('polygon', { class: 'token-shape', points: '13,6 20,23 6,23' });
-    case 'armor':
-      return svg('rect', { class: 'token-shape', x: 6, y: 8, width: 14, height: 14, rx: 2 });
-    case 'artillery':
-      return svg('polygon', { class: 'token-shape', points: '13,5 21,15 13,25 5,15' });
-    default:
-      return svg('rect', { class: 'token-shape', x: 6, y: 8, width: 14, height: 14, rx: 7 });
-  }
+  return unitShape(unitType);
 }
 
 function hpBar(x: number, y: number, width: number, hpPercent: number, side: Side): SVGGElement {
@@ -158,6 +152,91 @@ function createToken(spec: TokenSpec): SVGGElement {
   group.append(label(own ? '我' : '敵', { class: 'token-side', x: 39, y: 8 }));
   if (spec.moving) group.append(label('→', { class: 'token-move', x: 4, y: 10 }));
   group.append(hpBar(5, 37, 34, spec.hpPercent, spec.side));
+  return group;
+}
+
+/** 敵方棋子只供辨識，不是觸控目標；用 30 px 寬的緊湊標記和己方並排。 */
+function createEnemyMarker(
+  zone: ZoneId,
+  unit: UnitDef,
+  side: Side,
+  count: number,
+  hpPercent: number,
+  x: number,
+): SVGGElement {
+  const group = svg('g', {
+    class: 'token enemy compact',
+    transform: `translate(${x} ${TOKEN_Y})`,
+    'data-token': 'enemy',
+    'data-zone-id': zone,
+    'data-unit-type': unit.id,
+    'data-count': String(count),
+    'aria-label': `敵方 ${unit.name} ×${count}，HP ${Math.round(hpPercent)}%`,
+  });
+  group.append(svg('rect', { class: 'token-hit', width: ENEMY_MARKER_W, height: TOKEN, rx: 8 }));
+  group.append(shapeFor(unit.id));
+  group.append(
+    label(`×${count}`, {
+      class: 'token-count',
+      x: 23,
+      y: 12,
+      'text-anchor': 'middle',
+    }),
+  );
+  group.append(
+    label(unit.name, {
+      class: 'token-name',
+      x: 15,
+      y: 27,
+      'text-anchor': 'middle',
+    }),
+  );
+  group.append(hpBar(2, 38, 26, hpPercent, side));
+  return group;
+}
+
+/** 己方同一區超過兩種兵種時，第二格彙總其餘兵種；點擊仍可開啟完整單位名單。 */
+function createStackToken(
+  zone: ZoneId,
+  groups: number,
+  units: readonly OwnUnitView<PlayerSide>[],
+  selectedCount: number,
+  moving: boolean,
+  x: number,
+): SVGGElement {
+  const count = units.length;
+  const group = svg('g', {
+    class: 'token own stack',
+    transform: `translate(${x} ${TOKEN_Y})`,
+    'data-token': 'own',
+    'data-zone-id': zone,
+    'data-entity-ids': units.map((unit) => unit.entityId).join(','),
+    'data-touch-target': '',
+    'data-moving': String(moving),
+    'data-count': String(count),
+    'aria-label': `我方其他 ${groups} 種兵種，共 ${count} 個單位`,
+  });
+  if (selectedCount > 0) {
+    group.classList.add(selectedCount >= count ? 'is-selected' : 'is-partial');
+  }
+  group.append(svg('rect', { class: 'token-hit', width: TOKEN, height: TOKEN, rx: 9 }));
+  group.append(
+    label(`+${groups}`, {
+      class: 'token-count stack-count',
+      x: 22,
+      y: 21,
+      'text-anchor': 'middle',
+    }),
+  );
+  group.append(
+    label('其他', {
+      class: 'token-name',
+      x: 22,
+      y: 33,
+      'text-anchor': 'middle',
+    }),
+  );
+  if (moving) group.append(label('→', { class: 'token-move', x: 4, y: 10 }));
   return group;
 }
 
@@ -270,7 +349,7 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
     const nodeLayer = svg('g', { class: 'zone-node' });
     group.append(
       svg('rect', { class: 'zone-rect', width: ZONE_W, height: ZONE_H, rx: 12 }),
-      label(zone.name, { class: 'zone-name', x: 10, y: 18 }),
+      label(zone.name, { class: 'zone-name', x: 20, y: 13 }),
       structureLayer,
       intelLayer,
       tokenLayer,
@@ -340,8 +419,8 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
     part.structureLayer.append(
       label(text, {
         class: `structure-chip ${side === view.side ? 'side-own' : 'side-enemy'}`,
-        x: ZONE_W - 10,
-        y: 16,
+        x: ZONE_W - 7,
+        y: 12,
         'text-anchor': 'end',
       }),
     );
@@ -408,7 +487,7 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
     );
     for (const placement of layout.pills) {
       const spec = specs[placement.index];
-      if (spec) part.intelLayer.append(createIntelPill(spec, placement.x, 24));
+      if (spec) part.intelLayer.append(createIntelPill(spec, placement.x, INTEL_Y));
     }
     if (layout.overflow) {
       const more = createIntelPill(
@@ -418,7 +497,7 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
           key: 'more',
         },
         layout.overflow.x,
-        24,
+        INTEL_Y,
       );
       more.setAttribute('data-intel-more', String(layout.overflow.hidden));
       more.setAttribute(
@@ -443,25 +522,61 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
     const ownEntries = [...ownGroups.entries()].sort(
       ([left], [right]) => (unitRank.get(left) ?? 0) - (unitRank.get(right) ?? 0),
     );
-    ownEntries.forEach(([unitType, units], index) => {
-      const def = unitById.get(unitType);
-      if (!def) return;
-      const selectedCount = units.filter((unit) => state.selected.has(unit.entityId)).length;
+
+    if (ownEntries.length > 2) {
+      const [firstType, firstUnits] = ownEntries[0] ?? [];
+      const restEntries = ownEntries.slice(1);
+      const restUnits = restEntries.flatMap(([, units]) => units);
+      const firstDef = firstType ? unitById.get(firstType) : undefined;
+      if (firstDef && firstUnits) {
+        const selectedCount = firstUnits.filter((unit) => state.selected.has(unit.entityId)).length;
+        part.tokenLayer.append(
+          createToken({
+            zone: part.def.id,
+            unit: firstDef,
+            side: view.side,
+            count: firstUnits.length,
+            hpPercent: averageHp(firstUnits),
+            entityIds: firstUnits.map((unit) => unit.entityId),
+            selectedCount,
+            moving: firstUnits.some((unit) => unit.movement !== null),
+            x: OWN_TOKEN_X,
+            y: TOKEN_Y,
+          }),
+        );
+      }
+      const selectedRest = restUnits.filter((unit) => state.selected.has(unit.entityId)).length;
       part.tokenLayer.append(
-        createToken({
-          zone: part.def.id,
-          unit: def,
-          side: view.side,
-          count: units.length,
-          hpPercent: averageHp(units),
-          entityIds: units.map((unit) => unit.entityId),
-          selectedCount,
-          moving: units.some((unit) => unit.movement !== null),
-          x: TOKEN_X + index * (TOKEN + TOKEN_GAP),
-          y: OWN_ROW_Y,
-        }),
+        createStackToken(
+          part.def.id,
+          restEntries.length,
+          restUnits,
+          selectedRest,
+          restUnits.some((unit) => unit.movement !== null),
+          OWN_TOKEN_X + TOKEN + TOKEN_GAP,
+        ),
       );
-    });
+    } else {
+      ownEntries.forEach(([unitType, units], index) => {
+        const def = unitById.get(unitType);
+        if (!def) return;
+        const selectedCount = units.filter((unit) => state.selected.has(unit.entityId)).length;
+        part.tokenLayer.append(
+          createToken({
+            zone: part.def.id,
+            unit: def,
+            side: view.side,
+            count: units.length,
+            hpPercent: averageHp(units),
+            entityIds: units.map((unit) => unit.entityId),
+            selectedCount,
+            moving: units.some((unit) => unit.movement !== null),
+            x: OWN_TOKEN_X + index * (TOKEN + TOKEN_GAP),
+            y: TOKEN_Y,
+          }),
+        );
+      });
+    }
 
     const enemyGroups = new Map<string, { unitType: UnitTypeId; hp: number; count: number }>();
     for (const unit of enemy) {
@@ -477,22 +592,21 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
     const enemyEntries = [...enemyGroups.values()].sort(
       (left, right) => (unitRank.get(left.unitType) ?? 0) - (unitRank.get(right.unitType) ?? 0),
     );
-    enemyEntries.forEach((unit, index) => {
+    const markerCount = Math.min(enemyEntries.length, 4);
+    const enemyStartX =
+      ZONE_W - OWN_TOKEN_X - markerCount * ENEMY_MARKER_W - (markerCount - 1) * ENEMY_MARKER_GAP;
+    enemyEntries.slice(0, 4).forEach((unit, index) => {
       const def = unitById.get(unit.unitType);
       if (!def) return;
       part.tokenLayer.append(
-        createToken({
-          zone: part.def.id,
-          unit: def,
-          side: view.side === 'A' ? 'B' : 'A',
-          count: unit.count,
-          hpPercent: unit.hp / unit.count,
-          entityIds: null,
-          selectedCount: 0,
-          moving: false,
-          x: TOKEN_X + index * (TOKEN + TOKEN_GAP),
-          y: ENEMY_ROW_Y,
-        }),
+        createEnemyMarker(
+          part.def.id,
+          def,
+          view.side === 'A' ? 'B' : 'A',
+          unit.count,
+          unit.hp / unit.count,
+          enemyStartX + index * (ENEMY_MARKER_W + ENEMY_MARKER_GAP),
+        ),
       );
     });
   }
@@ -502,24 +616,24 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
     const node = view.supplyNodes.find((entry) => entry.zone === part.def.id);
     if (!node) return;
     const owner = node.owner === null ? '中立' : node.owner === view.side ? '我方' : '敵方';
-    let text = `◆ ${owner}`;
-    if (node.capture) {
-      const percent = Math.max(
-        0,
-        Math.min(
-          100,
-          Math.round((node.capture.progressTicks / content.rules.nodeCaptureTicks) * 100),
-        ),
-      );
-      text += ` ${percent}%`;
-    }
-    part.nodeLayer.append(
-      label(text, {
-        class: `node-chip ${node.owner === null ? 'owner-neutral' : node.owner === view.side ? 'owner-own' : 'owner-enemy'}`,
-        x: 10,
-        y: ZONE_H - 6,
-      }),
-    );
+    const percent = node.capture
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            Math.round((node.capture.progressTicks / content.rules.nodeCaptureTicks) * 100),
+          ),
+        )
+      : null;
+    const mark = label('◆', {
+      class: `node-mark ${node.owner === null ? 'owner-neutral' : node.owner === view.side ? 'owner-own' : 'owner-enemy'}`,
+      x: 7,
+      y: 12,
+    });
+    const title = svg('title');
+    title.textContent = `補給節點：${owner}${percent === null ? '' : `（佔領 ${percent}%）`}`;
+    mark.append(title);
+    part.nodeLayer.append(mark);
   }
 
   function update(view: PlayerView<PlayerSide>, nextState: BoardState): void {
@@ -527,6 +641,23 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
     for (const [zoneId, part] of parts) {
       const ownUnits = view.ownUnits.filter((unit) => unit.zone === zoneId);
       const seen = view.seenZones.includes(zoneId);
+      const zoneStructures = view.structures.filter((structure) => structure.zone === zoneId);
+      const hq = zoneStructures.find(
+        (structure) => structureById.get(structure.structureType)?.role === 'hq',
+      );
+      const node = view.supplyNodes.find((entry) => entry.zone === zoneId);
+      const control = zoneStructures.some((structure) => structure.side === view.side)
+        ? 'own'
+        : zoneStructures.some((structure) => structure.side !== view.side)
+          ? 'enemy'
+          : node?.owner === view.side
+            ? 'own'
+            : node?.owner
+              ? 'enemy'
+              : 'neutral';
+      part.group.setAttribute('data-hq', hq ? (hq.side === view.side ? 'own' : 'enemy') : 'false');
+      part.group.setAttribute('data-control', control);
+      part.group.setAttribute('data-node-owner', node?.owner ?? 'none');
       part.group.setAttribute('data-seen', seen ? 'true' : 'false');
       part.group.classList.toggle('is-seen', seen);
       part.group.classList.toggle(

@@ -17,12 +17,14 @@ import type {
   PlayerSide,
   SessionChange,
 } from './game/types';
+import { buildHowToContent } from './howto';
 import { bindPress } from './press';
 import { createBoard, type Board, type TargetingMode } from './render/board';
 import { collectIntelMarkers } from './render/intel';
+import { createLegend } from './render/legend';
 import { renderSettlement } from './render/settlement';
 
-type PauseReason = 'manual' | 'background' | null;
+type PauseReason = 'manual' | 'background' | 'howto' | null;
 
 interface UiState {
   selected: Set<EntityId<PlayerSide>>;
@@ -34,6 +36,9 @@ interface UiState {
   commandCount: number;
   lastFeedback: CommandFeedback | null;
   picker: readonly EntityId<PlayerSide>[] | null;
+  howToOpen: boolean;
+  howToResume: boolean;
+  intelOpen: boolean;
 }
 
 interface ActionSpec {
@@ -63,14 +68,21 @@ interface AppElements {
   readonly status: HTMLElement;
   readonly statusText: HTMLElement;
   readonly clearSelection: HTMLButtonElement;
+  readonly intelButton: HTMLButtonElement;
+  readonly intelButtonCount: HTMLElement;
+  readonly howToButton: HTMLButtonElement;
   readonly pauseBanner: HTMLElement;
   readonly pauseReason: HTMLElement;
+  readonly legend: HTMLElement;
   readonly boardWrap: HTMLElement;
+  readonly howTo: HTMLElement;
+  readonly howToBody: HTMLElement;
+  readonly howToMeta: HTMLElement;
   readonly production: HTMLElement;
   readonly productionMeta: HTMLElement;
   readonly productionOptions: HTMLElement;
   readonly intelPanel: HTMLElement;
-  readonly intelCount: HTMLElement;
+  readonly intelPanelCount: HTMLElement;
   readonly intelList: HTMLElement;
   readonly unitPicker: HTMLElement;
   readonly unitPickerTitle: HTMLElement;
@@ -146,17 +158,23 @@ function buildShell(root: HTMLElement): {
       </header>
       <div class="status" id="status">
         <span class="status-text" data-field="status"></span>
-        <button type="button" class="ghost-action" data-action="clear-selection" hidden>取消</button>
+        <div class="status-actions">
+          <button type="button" class="ghost-action" data-action="toggle-intel">情報 <strong data-field="intel-count">0</strong></button>
+          <button type="button" class="ghost-action" data-action="howto">說明</button>
+          <button type="button" class="ghost-action" data-action="clear-selection" hidden>取消</button>
+        </div>
       </div>
       <div class="pause-banner" id="pause-banner" hidden>
         <span data-field="pause-reason"></span>
         <button type="button" class="ghost-action" data-action="resume-from-banner">繼續</button>
       </div>
+      <div class="legend" id="legend" aria-label="地圖圖例"></div>
       <main class="board-wrap" id="board-wrap"></main>
       <section class="intel-panel" id="intel-panel" hidden>
         <div class="intel-panel-head">
           <h2>情報標記</h2>
-          <span data-field="intel-count"></span>
+          <span data-field="intel-panel-count"></span>
+          <button type="button" class="ghost-action" data-action="close-intel">關閉</button>
         </div>
         <ul class="intel-list" id="intel-list"></ul>
       </section>
@@ -182,6 +200,22 @@ function buildShell(root: HTMLElement): {
         <span>rulesVersion <strong data-field="rules-version"></strong> · seed <strong data-field="seed"></strong></span>
         <span>B 方 AI v0（只讀自己的 PlayerView）。</span>
       </footer>
+      <section class="howto-overlay" id="howto" hidden>
+        <div class="howto-card" role="dialog" aria-modal="true" aria-labelledby="howto-title">
+          <div class="howto-head">
+            <div>
+              <p class="eyebrow">遊戲內說明</p>
+              <h2 id="howto-title">怎麼玩</h2>
+            </div>
+            <span class="howto-meta" data-field="howto-meta"></span>
+          </div>
+          <div class="howto-body" id="howto-body"></div>
+          <div class="howto-foot">
+            <span>只講規則，不給策略提示。</span>
+            <button type="button" class="primary-action" data-action="howto-close">開始</button>
+          </div>
+        </div>
+      </section>
       <section class="settlement" id="settlement" hidden></section>
     </div>
   `;
@@ -222,14 +256,21 @@ function buildShell(root: HTMLElement): {
       status: mustQuery<HTMLElement>(shell, '#status'),
       statusText: mustQuery<HTMLElement>(shell, '[data-field="status"]'),
       clearSelection: mustQuery<HTMLButtonElement>(shell, '[data-action="clear-selection"]'),
+      intelButton: mustQuery<HTMLButtonElement>(shell, '[data-action="toggle-intel"]'),
+      intelButtonCount: mustQuery<HTMLElement>(shell, '[data-field="intel-count"]'),
+      howToButton: mustQuery<HTMLButtonElement>(shell, '[data-action="howto"]'),
       pauseBanner: mustQuery<HTMLElement>(shell, '#pause-banner'),
       pauseReason: mustQuery<HTMLElement>(shell, '[data-field="pause-reason"]'),
+      legend: mustQuery<HTMLElement>(shell, '#legend'),
       boardWrap: mustQuery<HTMLElement>(shell, '#board-wrap'),
+      howTo: mustQuery<HTMLElement>(shell, '#howto'),
+      howToBody: mustQuery<HTMLElement>(shell, '#howto-body'),
+      howToMeta: mustQuery<HTMLElement>(shell, '[data-field="howto-meta"]'),
       production: mustQuery<HTMLElement>(shell, '#production'),
       productionMeta: mustQuery<HTMLElement>(shell, '[data-field="production-meta"]'),
       productionOptions: mustQuery<HTMLElement>(shell, '#production-options'),
       intelPanel: mustQuery<HTMLElement>(shell, '#intel-panel'),
-      intelCount: mustQuery<HTMLElement>(shell, '[data-field="intel-count"]'),
+      intelPanelCount: mustQuery<HTMLElement>(shell, '[data-field="intel-panel-count"]'),
       intelList: mustQuery<HTMLElement>(shell, '#intel-list'),
       unitPicker: mustQuery<HTMLElement>(shell, '#unit-picker'),
       unitPickerTitle: mustQuery<HTMLElement>(shell, '[data-field="unit-picker-title"]'),
@@ -259,6 +300,9 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     commandCount: 0,
     lastFeedback: null,
     picker: null,
+    howToOpen: false,
+    howToResume: false,
+    intelOpen: false,
   };
 
   const zoneNames = new Map(content.map.zones.map((zone) => [zone.id, zone.name]));
@@ -273,11 +317,41 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     onZone: (zoneId) => handleZone(zoneId),
   });
   elements.boardWrap.append(board.element);
+  elements.legend.append(createLegend(content));
+
+  const howTo = buildHowToContent(content);
+  elements.howToMeta.textContent = howTo.meta;
+  elements.howToBody.replaceChildren(
+    ...howTo.sections.map((section) => {
+      const block = document.createElement('section');
+      block.className = 'howto-section';
+      block.setAttribute('data-howto-section', section.id);
+      const heading = document.createElement('h3');
+      heading.textContent = section.title;
+      block.append(heading);
+      const list = document.createElement('ul');
+      for (const line of section.lines) {
+        const item = document.createElement('li');
+        item.textContent = line;
+        list.append(item);
+      }
+      block.append(list);
+      return block;
+    }),
+  );
 
   for (const [action, button] of actionButtons) {
     bindPress(button, () => handleAction(action));
   }
   bindPress(elements.clearSelection, () => handleAction('clear-selection'));
+  bindPress(elements.intelButton, () => handleAction('toggle-intel'));
+  bindPress(elements.howToButton, () => handleAction('howto'));
+  bindPress(mustQuery<HTMLButtonElement>(elements.howTo, '[data-action="howto-close"]'), () =>
+    handleAction('howto-close'),
+  );
+  bindPress(mustQuery<HTMLButtonElement>(elements.intelPanel, '[data-action="close-intel"]'), () =>
+    handleAction('close-intel'),
+  );
   bindPress(
     mustQuery<HTMLButtonElement>(elements.pauseBanner, '[data-action="resume-from-banner"]'),
     () => handleAction('resume-from-banner'),
@@ -529,6 +603,20 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     if (view.outcome) return;
 
     switch (action) {
+      case 'howto':
+        openHowTo();
+        return;
+      case 'howto-close':
+        closeHowTo();
+        return;
+      case 'toggle-intel':
+        state.intelOpen = !state.intelOpen;
+        render();
+        return;
+      case 'close-intel':
+        state.intelOpen = false;
+        render();
+        return;
       case 'clear-selection':
         state.selected.clear();
         state.targeting = 'none';
@@ -626,6 +714,36 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     render();
   }
 
+  function openHowTo(): void {
+    const view = session.getView();
+    if (view.outcome || state.howToOpen) return;
+    state.howToOpen = true;
+    state.howToResume = !session.isPaused();
+    if (!session.isPaused()) {
+      state.pauseReason = 'howto';
+      state.notice = '說明面板開啟，對局暫停。';
+      session.control({ kind: 'pause' });
+    }
+    render();
+  }
+
+  function closeHowTo(): void {
+    if (!state.howToOpen) return;
+    const view = session.getView();
+    state.howToOpen = false;
+    const shouldResume = state.howToResume && !document.hidden && !view.outcome;
+    state.howToResume = false;
+    if (shouldResume && session.isPaused()) {
+      state.pauseReason = null;
+      state.notice = '說明已關閉，對局開始。';
+      session.control({ kind: 'resume' });
+    } else if (document.hidden && session.isPaused() && state.pauseReason === 'howto') {
+      state.pauseReason = 'background';
+      state.notice = '頁面在背景，維持暫停。';
+    }
+    render();
+  }
+
   function onVisibilityChange(): void {
     pauseForBackground('頁面切到背景，已自動暫停。');
   }
@@ -680,6 +798,8 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
       outcome ? 'finished' : paused ? 'paused' : 'running',
     );
     elements.shell.setAttribute('data-pause-reason', paused ? (state.pauseReason ?? 'manual') : '');
+    elements.shell.setAttribute('data-howto', String(state.howToOpen));
+    elements.shell.setAttribute('data-intel-open', String(state.intelOpen));
     elements.shell.setAttribute('data-tick', String(view.tick));
     elements.shell.setAttribute('data-command-count', String(state.commandCount));
     elements.shell.classList.toggle('is-finished', outcome !== null);
@@ -727,19 +847,23 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
       outcome !== null ||
       (selectedCount === 0 && state.targeting === 'none' && !state.productionOpen && !state.picker);
 
-    elements.pauseBanner.hidden = !paused || outcome !== null;
+    elements.pauseBanner.hidden = !paused || outcome !== null || state.howToOpen;
     elements.pauseReason.textContent =
       state.pauseReason === 'background'
         ? '頁面切到背景，已自動暫停；確認後再繼續。'
-        : '已暫停；指令會排到下一個 tick。';
+        : state.pauseReason === 'howto'
+          ? '說明面板開啟中，關閉後繼續。'
+          : '已暫停；指令會排到下一個 tick。';
 
+    elements.howTo.hidden = outcome !== null || !state.howToOpen;
     elements.production.hidden = outcome !== null || !state.productionOpen;
     elements.productionMeta.textContent = `佇列 ${view.productionQueue.length}/${content.rules.productionQueueLimit} · 補給 ${view.supply}`;
     elements.sessionBar.hidden = outcome !== null;
 
     const intel = collectIntelMarkers(view, content);
-    elements.intelPanel.hidden = outcome !== null || intel.length === 0;
-    elements.intelCount.textContent = `${intel.length} 筆`;
+    elements.intelButtonCount.textContent = String(intel.length);
+    elements.intelPanel.hidden = outcome !== null || !state.intelOpen;
+    elements.intelPanelCount.textContent = `${intel.length} 筆`;
     elements.intelList.replaceChildren();
     for (const entry of intel) {
       const item = document.createElement('li');
@@ -859,6 +983,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     start(): void {
       session.start();
       pauseForBackground('頁面在背景，已自動暫停。');
+      openHowTo();
       render();
     },
     destroy(): void {
