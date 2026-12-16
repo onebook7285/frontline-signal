@@ -11,6 +11,7 @@ import { lastKnownOpacity, lastKnownRemainingSeconds, ticksToSeconds } from '../
 import type { PlayerSide } from '../game/types';
 import { INTEL_OVERFLOW_WIDTH, intelPillWidth, layoutIntelPills } from './intel';
 import { unitShape } from './shapes';
+import { createTerrain } from './terrain';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -173,7 +174,9 @@ function createEnemyMarker(
     'data-count': String(count),
     'aria-label': `敵方 ${unit.name} ×${count}，HP ${Math.round(hpPercent)}%`,
   });
-  group.append(svg('rect', { class: 'token-hit', width: ENEMY_MARKER_W, height: TOKEN, rx: 8 }));
+  group.append(
+    svg('polygon', { class: 'token-hit', points: `15,0 ${ENEMY_MARKER_W},22 15,44 0,22` }),
+  );
   group.append(shapeFor(unit.id));
   group.append(
     label(`×${count}`, {
@@ -306,6 +309,8 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
     'aria-label': `${content.map.name} 區域圖`,
   });
 
+  root.append(createTerrain(width, height, content.map.name));
+
   const linkLayer = svg('g', { class: 'links' });
   root.append(linkLayer);
 
@@ -331,7 +336,7 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
       y2: centerY(to),
       'data-link-kind': link.kind,
     });
-    if (kind && kind.moveTicks === maxLinkTicks) line.setAttribute('stroke-dasharray', '9 7');
+    if (kind && kind.moveTicks === maxLinkTicks) line.classList.add('link-lateral');
     linkLayer.append(line);
   }
 
@@ -348,6 +353,10 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
     const tokenLayer = svg('g', { class: 'zone-tokens' });
     const nodeLayer = svg('g', { class: 'zone-node' });
     group.append(
+      svg('path', {
+        class: 'zone-control',
+        d: `M 5 19 Q 8 4 32 7 L ${ZONE_W - 27} 5 Q ${ZONE_W - 4} 7 ${ZONE_W - 6} 24 L ${ZONE_W - 8} ${ZONE_H - 16} Q ${ZONE_W - 12} ${ZONE_H - 4} ${ZONE_W - 34} ${ZONE_H - 6} L 23 ${ZONE_H - 5} Q 5 ${ZONE_H - 7} 5 ${ZONE_H - 24} Z`,
+      }),
       svg('rect', { class: 'zone-rect', width: ZONE_W, height: ZONE_H, rx: 12 }),
       label(zone.name, { class: 'zone-name', x: 20, y: 13 }),
       structureLayer,
@@ -625,7 +634,7 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
           ),
         )
       : null;
-    const mark = label('◆', {
+    const mark = label('⬡', {
       class: `node-mark ${node.owner === null ? 'owner-neutral' : node.owner === view.side ? 'owner-own' : 'owner-enemy'}`,
       x: 7,
       y: 12,

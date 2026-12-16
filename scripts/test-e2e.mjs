@@ -632,6 +632,10 @@ async function runLayoutScenarios(browser, baseUrl) {
 
     await page.goto(`${baseUrl}?speed=${SPEED}`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.board');
+    assert.ok(
+      (await page.locator('.map-contours path').count()) >= 4,
+      `${scenario.name}：紙圖缺少等高線`,
+    );
     await page.waitForSelector('#howto:not([hidden])');
 
     // 說明面板要在同一個畫面內讀完，且遊戲暫停。
@@ -744,6 +748,9 @@ async function runLayoutScenarios(browser, baseUrl) {
     await page.screenshot({
       path: join(outputDir, `cp1-06b-${scenario.name}-board.png`),
     });
+    if (scenario.name === '1024x768') {
+      await page.screenshot({ path: join(outputDir, 'cp1-06c-1024x768-wip.png'), scale: 'css' });
+    }
 
     // 隨時重開說明：開啟時暫停，關閉後恢復。
     await tap(page, '[data-action="howto"]', scenario.hasTouch);
