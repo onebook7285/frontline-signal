@@ -394,7 +394,7 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
     group.append(
       svg('path', {
         class: 'zone-control',
-        d: `M 5 19 Q 8 4 32 7 L ${ZONE_W - 27} 5 Q ${ZONE_W - 4} 7 ${ZONE_W - 6} 24 L ${ZONE_W - 8} ${ZONE_H - 16} Q ${ZONE_W - 12} ${ZONE_H - 4} ${ZONE_W - 34} ${ZONE_H - 6} L 23 ${ZONE_H - 5} Q 5 ${ZONE_H - 7} 5 ${ZONE_H - 24} Z`,
+        d: `M 9 29 Q 10 13 36 14 L 58 7 Q 83 1 108 10 L 151 5 Q 175 5 ${ZONE_W - 28} 14 L ${ZONE_W - 9} 24 Q ${ZONE_W - 2} 38 ${ZONE_W - 14} 49 L ${ZONE_W - 9} 65 Q ${ZONE_W - 22} ${ZONE_H - 8} ${ZONE_W - 51} ${ZONE_H - 12} L 142 ${ZONE_H - 5} Q 119 ${ZONE_H - 1} 94 ${ZONE_H - 10} L 50 ${ZONE_H - 6} Q 22 ${ZONE_H - 5} 12 ${ZONE_H - 20} Z`,
       }),
       svg('rect', { class: 'zone-rect', width: ZONE_W, height: ZONE_H, rx: 12 }),
       scanLayer,
