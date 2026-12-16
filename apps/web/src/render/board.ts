@@ -829,6 +829,19 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
       marker.addEventListener('animationend', () => marker.remove(), { once: true });
       window.setTimeout(() => marker.remove(), 1200);
     }
+    // 敵方離開視野與擊毀無法由 PlayerView 區分；只做中性淡出，不宣稱擊毀。
+    for (const enemy of previousView.enemyUnits) {
+      if (view.enemyUnits.some((entry) => entry.markerId === enemy.markerId)) continue;
+      const zone = zoneById.get(enemy.zone);
+      if (!zone) continue;
+      const marker = svg('polygon', {
+        class: 'contact-loss',
+        points: `${centerX(zone)},${centerY(zone) - 12} ${centerX(zone) + 12},${centerY(zone)} ${centerX(zone)},${centerY(zone) + 12} ${centerX(zone) - 12},${centerY(zone)}`,
+      });
+      effectLayer.append(marker);
+      marker.addEventListener('animationend', () => marker.remove(), { once: true });
+      window.setTimeout(() => marker.remove(), 1200);
+    }
     const hurtOwn = new Set(
       view.ownUnits
         .filter((unit) => {

@@ -962,11 +962,11 @@ async function runReducedMotionScenario(browser, baseUrl) {
   const effects = await page.evaluate(() => {
     const container = document.createElement('div');
     container.innerHTML =
-      '<i class="order-ack"></i><i class="intel-new"></i><i class="intel-erased"></i><i class="destroyed-marker"><i></i></i><i class="order-bounce"><i></i></i><i class="hit-flash"><i class="token-hit"></i></i>';
+      '<i class="order-ack"></i><i class="intel-new"></i><i class="intel-erased"></i><i class="contact-loss"></i><i class="destroyed-marker"><i></i></i><i class="order-bounce"><i></i></i><i class="hit-flash"><i class="token-hit"></i></i>';
     document.body.append(container);
     const targets = [
       ...container.querySelectorAll(
-        '.order-ack, .intel-new, .intel-erased, .destroyed-marker, .order-bounce > *, .hit-flash > .token-hit',
+        '.order-ack, .intel-new, .intel-erased, .contact-loss, .destroyed-marker, .order-bounce > *, .hit-flash > .token-hit',
       ),
     ];
     return targets.map((element) => ({
@@ -980,7 +980,10 @@ async function runReducedMotionScenario(browser, baseUrl) {
     }));
   });
   for (const effect of effects) {
-    assert.equal(effect.name, 'fade-in-only', '減少動態的視覺回饋應只淡入淡出');
+    assert.ok(
+      ['fade-in-only', 'fade-away'].includes(effect.name),
+      '減少動態的視覺回饋應只淡入淡出',
+    );
     assert.ok(
       effect.frames.every(
         (frame) =>
