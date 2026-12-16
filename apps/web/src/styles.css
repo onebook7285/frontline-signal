@@ -1444,7 +1444,7 @@ body {
   animation: radar-wave 2s ease-out infinite;
 }
 .intel-new {
-  animation: contact-signal 0.55s steps(3, end) both;
+  animation: contact-signal 0.8s steps(3, end) both;
 }
 .intel-erased {
   animation: eraser 0.75s ease-out both;
@@ -1498,10 +1498,10 @@ body {
     opacity: 0;
   }
   30% {
-    opacity: 0.7;
+    opacity: 0.35;
   }
   60% {
-    opacity: 0.25;
+    opacity: 0.7;
   }
   100% {
     opacity: 1;
@@ -1519,7 +1519,7 @@ body {
 }
 @keyframes impact {
   0% {
-    filter: brightness(2.3);
+    filter: brightness(1.35);
   }
   100% {
     filter: brightness(1);
