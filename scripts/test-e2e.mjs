@@ -1,13 +1,13 @@
 /// <reference lib="dom" />
 // @ts-check
-/* global document, getComputedStyle, HTMLButtonElement, HTMLElement, PointerEvent, innerHeight, innerWidth */
+/* global document, getComputedStyle, HTMLButtonElement, HTMLElement, MutationObserver, PointerEvent, innerHeight, innerWidth */
 // CP1-06：以 headless Chromium 對 packages/sim 的真資料 GameLoop＋B 方 AI 跑完整灰盒 smoke。
 // 流程：開局 → 生產 → 下令 → 暫停／繼續 → 打完一局 → 結算 → 下載事件 JSON → 分析腳本解析。
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createReadStream, readFileSync } from 'node:fs';
-import { mkdir, readFile, stat } from 'node:fs/promises';
+import { mkdir, readFile, rename, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +24,7 @@ import { analyzeMatch, buildAdjacency, parseEventLog } from './analyze-playtest.
  * @property {{ width: number; height: number }} viewport
  * @property {boolean} hasTouch
  * @property {boolean} isMobile
+ * @property {boolean} [recordEvidence]
  */
 
 const rootDir = fileURLToPath(new URL('..', import.meta.url));
@@ -193,12 +194,16 @@ async function assertTouchTargets(page, label) {
  * @param {Scenario} scenario
  */
 async function runScenario(browser, baseUrl, scenario) {
+  if (scenario.recordEvidence) await mkdir(outputDir, { recursive: true });
   const context = await browser.newContext({
     viewport: scenario.viewport,
     hasTouch: scenario.hasTouch,
     isMobile: scenario.isMobile,
     deviceScaleFactor: scenario.hasTouch ? 2 : 1,
     acceptDownloads: true,
+    ...(scenario.recordEvidence
+      ? { recordVideo: { dir: outputDir, size: scenario.viewport } }
+      : {}),
   });
   const page = await context.newPage();
   /** @type {string[]} */
@@ -223,6 +228,8 @@ async function runScenario(browser, baseUrl, scenario) {
   await tap(page, '[data-action="howto-close"]', scenario.hasTouch);
   await page.locator('#howto').waitFor({ state: 'hidden' });
   await waitForDataset(page, '.app-shell', 'sessionState', 'running');
+  if (scenario.recordEvidence)
+    await page.screenshot({ path: join(outputDir, 'wardesk-opening.png'), scale: 'css' });
 
   assert.match(await page.title(), /Frontline Signal/);
   assert.equal(
@@ -382,9 +389,36 @@ async function runScenario(browser, baseUrl, scenario) {
     `${scenario.name}：拖曳改變了選取`,
   );
 
+  if (scenario.recordEvidence) {
+    await page.evaluate(() => {
+      const board = document.querySelector('.board');
+      if (!board) throw new Error('找不到地圖');
+      let started = 0;
+      board.addEventListener(
+        'pointerup',
+        () => {
+          started = performance.now();
+        },
+        { capture: true, once: true },
+      );
+      const observer = new MutationObserver(() => {
+        if (started && board.querySelector('.order-ack')) {
+          document.body.setAttribute('data-order-feedback-ms', String(performance.now() - started));
+          observer.disconnect();
+        }
+      });
+      observer.observe(board, { childList: true, subtree: true });
+    });
+  }
   await tapLocator(page, zones.nth(targetIndex), scenario.hasTouch, {
     position: { x: 8, y: 8 },
   });
+  if (scenario.recordEvidence) {
+    await page.waitForFunction(() => document.body.hasAttribute('data-order-feedback-ms'));
+    const feedbackMs = Number(await page.locator('body').getAttribute('data-order-feedback-ms'));
+    assert.ok(feedbackMs < 100, `下令後視覺回饋逾時：${feedbackMs} ms`);
+    console.log(`test:e2e：下令視覺回饋 ${feedbackMs.toFixed(1)} ms。`);
+  }
   await waitForDataset(page, '#status', 'lastCommand', 'move');
   assert.equal(await commandCount(page), 3, `${scenario.name}：第一個 move 指令沒有送出`);
   await waitForDataset(page, '#status', 'lastFeedbackCommand', 'move', 3000);
@@ -394,6 +428,16 @@ async function runScenario(browser, baseUrl, scenario) {
     `${scenario.name}：第一個 move 沒有被模擬核心接受`,
   );
   await page.waitForSelector('[data-token="own"][data-moving="true"]', { timeout: 3000 });
+  if (scenario.recordEvidence) {
+    const moving = page.locator('.moving-token').first();
+    const before = await moving.getAttribute('transform');
+    await page.waitForTimeout(180);
+    const after = await moving.getAttribute('transform');
+    assert.notEqual(after, before, '一般動態下移動棋子沒有沿道路前進');
+    assert.ok((await page.locator('.unit-route').count()) > 0, '移動路段沒有路徑線');
+  }
+  if (scenario.recordEvidence)
+    await page.screenshot({ path: join(outputDir, 'wardesk-movement.png'), scale: 'css' });
 
   // 第二個同兵種單位：若第一個還在同區，從名單單獨選取；若已離開，點單一棋子即可。
   const zoneToken = page.locator(`.zone[data-zone-id="${tokenZone}"] [data-token="own"]`).first();
@@ -431,6 +475,8 @@ async function runScenario(browser, baseUrl, scenario) {
   await waitForDataset(page, '#status', 'lastCommand', 'scan');
   assert.equal(await commandCount(page), 7, `${scenario.name}：scan 指令沒有送出`);
   await waitForDataset(page, '#status', 'lastFeedbackCommand', 'scan', 3000);
+  if (scenario.recordEvidence)
+    await page.screenshot({ path: join(outputDir, 'wardesk-scan.png'), scale: 'css' });
 
   await tap(page, '[data-action="decoy"]', scenario.hasTouch);
   await waitForDataset(page, '#status', 'targeting', 'decoy');
@@ -526,6 +572,7 @@ async function runScenario(browser, baseUrl, scenario) {
     path: join(outputDir, `cp1-06-${scenario.name}-board.png`),
     fullPage: true,
   });
+  if (scenario.recordEvidence) await captureBattleEvidence(page);
   await page.waitForSelector('[data-settlement]', { timeout: 120000 });
   assert.match(
     (await page.locator('#settlement').getAttribute('data-outcome')) ?? '',
@@ -538,6 +585,8 @@ async function runScenario(browser, baseUrl, scenario) {
     path: join(outputDir, `cp1-06-${scenario.name}-settlement.png`),
     fullPage: true,
   });
+  if (scenario.recordEvidence)
+    await page.screenshot({ path: join(outputDir, 'wardesk-settlement.png'), scale: 'css' });
 
   // 下載事件 JSON，確認分析腳本可讀。
   const downloadPromise = page.waitForEvent('download');
@@ -596,9 +645,54 @@ async function runScenario(browser, baseUrl, scenario) {
   assert.ok(analysis.matchLength.minutes > 0);
 
   assert.deepEqual(errors, [], `${scenario.name}：瀏覽器有錯誤`);
+  const video = scenario.recordEvidence ? page.video() : null;
   await context.close();
+  if (video) await rename(await video.path(), join(outputDir, 'wardesk-play.webm'));
 
   return { initialTargets, outcome: payload.outcome?.winner ?? 'draw' };
+}
+
+/** 從真實對局擷取各種情報和戰鬥狀態；未出現的狀態明確列出。
+ * @param {Page} page
+ */
+async function captureBattleEvidence(page) {
+  const captured = new Set();
+  const checks = [
+    ['contact', '.contact-real'],
+    ['last-known', '.marker-last-known'],
+    ['combat', '.hit-flash'],
+    ['destroyed', '.destroyed-marker'],
+  ];
+  const deadline = Date.now() + 120000;
+  const cdp = await page.context().newCDPSession(page);
+  while (Date.now() < deadline && !(await page.locator('[data-settlement]').count())) {
+    for (const [name, selector] of checks) {
+      if (!name || !selector || captured.has(name)) continue;
+      if (await page.locator(selector).count()) {
+        await page.screenshot({ path: join(outputDir, `wardesk-${name}.png`), scale: 'css' });
+        captured.add(name);
+      }
+    }
+    if (
+      !captured.has('grayscale') &&
+      (await page.locator('[data-token="own"]').count()) &&
+      (await page.locator('[data-token="enemy"]').count())
+    ) {
+      await cdp.send('Emulation.setEmulatedVisionDeficiency', { type: 'achromatopsia' });
+      await page.screenshot({ path: join(outputDir, 'wardesk-grayscale.png'), scale: 'css' });
+      await cdp.send('Emulation.setEmulatedVisionDeficiency', { type: 'none' });
+      captured.add('grayscale');
+    }
+    await page.waitForTimeout(100);
+  }
+  await cdp.detach();
+  const missing = ['contact', 'last-known', 'combat', 'destroyed', 'grayscale'].filter(
+    (name) => !captured.has(name),
+  );
+  console.log(
+    `test:e2e：1024×768 對局證據：${[...captured].join('、') || '無'}；未出現：${missing.join('、') || '無'}。`,
+  );
+  assert.deepEqual(missing, [], '1024×768 對局未產生全部必要狀態的截圖');
 }
 
 /**
@@ -821,6 +915,85 @@ async function runInitialHiddenScenario(browser, baseUrl) {
   await context.close();
 }
 
+/**
+ * 減少動態：移動在抵達前保持原位，掃描波只做透明度變化。
+ * @param {Browser} browser
+ * @param {string} baseUrl
+ */
+async function runReducedMotionScenario(browser, baseUrl) {
+  const context = await browser.newContext({
+    viewport: { width: 1024, height: 768 },
+    reducedMotion: 'reduce',
+  });
+  const page = await context.newPage();
+  await page.goto(`${baseUrl}?speed=${SPEED}`, { waitUntil: 'networkidle' });
+  await tap(page, '[data-action="howto-close"]', false);
+  await tap(page, '[data-action="produce"]', false);
+  await tap(page, '[data-produce-unit="infantry"]', false);
+  await page.waitForSelector('[data-token="own"]', { timeout: 20000 });
+  await tap(page, '[data-token="own"]', false);
+  await tap(page, '.zone[data-zone-id="a-l"]', false, { position: { x: 8, y: 8 } });
+  await page.waitForSelector('.moving-token');
+  const first = await page.locator('.moving-token').first().getAttribute('transform');
+  await page.waitForTimeout(250);
+  assert.equal(
+    await page.locator('.moving-token').first().getAttribute('transform'),
+    first,
+    '減少動態時棋子仍在插值移動',
+  );
+  await tap(page, '[data-action="scan"]', false);
+  await tap(page, '.zone[data-zone-id="b-l"]', false, { position: { x: 8, y: 8 } });
+  await page.waitForSelector('.scan-wave');
+  const scan = await page.locator('.scan-wave').evaluate(
+    /** @param {Element} element */ (element) => ({
+      name: getComputedStyle(element).animationName,
+      transforms: element
+        .getAnimations()
+        .flatMap(
+          (animation) =>
+            /** @type {KeyframeEffect | null} */ (animation.effect)
+              ?.getKeyframes()
+              .filter((frame) => frame['transform'] !== undefined) ?? [],
+        ),
+    }),
+  );
+  assert.equal(scan.name, 'fade-in-only', '減少動態時掃描不是淡入淡出');
+  assert.equal(scan.transforms.length, 0, '減少動態時掃描仍有位移或縮放');
+  const effects = await page.evaluate(() => {
+    const container = document.createElement('div');
+    container.innerHTML =
+      '<i class="order-ack"></i><i class="intel-new"></i><i class="intel-erased"></i><i class="destroyed-marker"><i></i></i><i class="order-bounce"><i></i></i><i class="hit-flash"><i class="token-hit"></i></i>';
+    document.body.append(container);
+    const targets = [
+      ...container.querySelectorAll(
+        '.order-ack, .intel-new, .intel-erased, .destroyed-marker, .order-bounce > *, .hit-flash > .token-hit',
+      ),
+    ];
+    return targets.map((element) => ({
+      name: getComputedStyle(element).animationName,
+      frames: element
+        .getAnimations()
+        .flatMap(
+          (animation) =>
+            /** @type {KeyframeEffect | null} */ (animation.effect)?.getKeyframes() ?? [],
+        ),
+    }));
+  });
+  for (const effect of effects) {
+    assert.equal(effect.name, 'fade-in-only', '減少動態的視覺回饋應只淡入淡出');
+    assert.ok(
+      effect.frames.every(
+        (frame) =>
+          frame['transform'] === undefined &&
+          frame['filter'] === undefined &&
+          frame['clipPath'] === undefined,
+      ),
+      '減少動態含位移、閃爍或擦除動畫',
+    );
+  }
+  await context.close();
+}
+
 async function main() {
   console.log('test:e2e：建置 web，啟動 headless Chromium（真資料 GameLoop＋AI）。');
   // e2e 需要 ?speed= 加速完整對局；正式建置（含 Pages）會忽略這個參數。
@@ -834,6 +1007,8 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   try {
     await runLayoutScenarios(browser, url);
+    await runReducedMotionScenario(browser, url);
+    console.log('test:e2e：減少動態通過。');
     /** @type {Scenario[]} */
     const scenarios = [
       {
@@ -841,6 +1016,13 @@ async function main() {
         viewport: { width: 1280, height: 900 },
         hasTouch: false,
         isMobile: false,
+      },
+      {
+        name: 'wardesk-1024x768',
+        viewport: { width: 1024, height: 768 },
+        hasTouch: false,
+        isMobile: false,
+        recordEvidence: true,
       },
       {
         name: 'touch-768',

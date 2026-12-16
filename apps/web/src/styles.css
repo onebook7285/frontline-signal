@@ -1416,3 +1416,166 @@ body {
 .settlement-card.is-draw .settlement-title {
   color: #573b2d;
 }
+
+/* 回饋只依 PlayerView 差異：不從事件流推測敵方真相。 */
+.unit-route {
+  fill: none;
+  stroke: #326b83;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  opacity: 0.8;
+}
+.order-ack {
+  fill: none;
+  stroke: #765332;
+  stroke-width: 3;
+  animation: order-ring 0.7s ease-out both;
+}
+.order-bounce > * {
+  animation: order-hop 0.3s ease-out;
+}
+.scan-wave {
+  fill: none;
+  stroke: #896e36;
+  stroke-width: 2;
+  stroke-dasharray: 10 4;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: radar-wave 2s ease-out infinite;
+}
+.intel-new {
+  animation: contact-signal 0.55s steps(3, end) both;
+}
+.intel-erased {
+  animation: eraser 0.75s ease-out both;
+}
+.hit-flash > .token-hit {
+  animation: impact 0.38s ease-out;
+}
+.destroyed-marker {
+  animation: fade-away 0.85s ease-out both;
+}
+.destroyed-marker rect {
+  fill: #7c6e58;
+  stroke: #3f352a;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: marker-flip 0.75s ease-in both;
+}
+.destroyed-marker text {
+  fill: #f6ecd4;
+  font:
+    bold 8px system-ui,
+    sans-serif;
+}
+@keyframes order-ring {
+  from {
+    opacity: 1;
+    stroke-width: 5;
+  }
+  to {
+    opacity: 0;
+    stroke-width: 1;
+  }
+}
+@keyframes order-hop {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes radar-wave {
+  from {
+    opacity: 0.8;
+    transform: scale(0.35);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+@keyframes contact-signal {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.7;
+  }
+  60% {
+    opacity: 0.25;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes eraser {
+  from {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+  to {
+    opacity: 0.65;
+    clip-path: inset(0 0 0 20%);
+  }
+}
+@keyframes impact {
+  0% {
+    filter: brightness(2.3);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+@keyframes marker-flip {
+  to {
+    transform: rotate(80deg) scaleX(0.3);
+  }
+}
+@keyframes fade-away {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes fade-in-only {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .order-ack,
+  .scan-wave,
+  .intel-new,
+  .intel-erased,
+  .destroyed-marker {
+    animation: fade-in-only 0.25s ease-out both;
+  }
+  .destroyed-marker rect,
+  .order-bounce > *,
+  .hit-flash > .token-hit {
+    animation: fade-in-only 0.25s ease-out both;
+  }
+  .moving-token {
+    transition: none;
+  }
+}
+.token-stack-shadow {
+  fill: #1c4159;
+  stroke: #d0b98e;
+  stroke-width: 1;
+}
+.contact-real .intel-bg {
+  stroke: #584137;
+  stroke-width: 1.5;
+  stroke-dasharray: 7 1 3 1;
+}
+.node-progress {
+  fill: #504735;
+  font:
+    700 9px ui-monospace,
+    monospace;
+}

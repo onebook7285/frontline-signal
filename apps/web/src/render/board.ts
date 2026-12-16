@@ -12,6 +12,7 @@ import type { PlayerSide } from '../game/types';
 import { INTEL_OVERFLOW_WIDTH, intelPillWidth, layoutIntelPills } from './intel';
 import { unitShape } from './shapes';
 import { createTerrain } from './terrain';
+import { routePoint, segmentProgress } from './motion';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -22,7 +23,7 @@ const ZONE_H = 94;
 const CELL_W = 245;
 const CELL_H = 101;
 const PAD = 6;
-const TOKEN = 44;
+const TOKEN = 46;
 const TOKEN_GAP = 4;
 const OWN_TOKEN_X = 6;
 const TOKEN_Y = 18;
@@ -35,6 +36,7 @@ export type TargetingMode = 'none' | 'scan' | 'decoy';
 export interface BoardState {
   readonly selected: ReadonlySet<EntityId<PlayerSide>>;
   readonly targeting: TargetingMode;
+  readonly paused: boolean;
 }
 
 export interface BoardHandlers {
@@ -47,6 +49,12 @@ export interface Board {
   update(view: PlayerView<PlayerSide>, state: BoardState): void;
   /** 只更新倒數與淡化，不重建棋子；供每個 tick 的輕量更新使用。 */
   updateTiming(view: PlayerView<PlayerSide>): void;
+  acknowledgeOrder(
+    view: PlayerView<PlayerSide>,
+    ids: readonly EntityId<PlayerSide>[],
+    zone: ZoneId,
+  ): void;
+  dispose(): void;
 }
 
 interface ZoneParts {
@@ -56,6 +64,7 @@ interface ZoneParts {
   readonly intelLayer: SVGGElement;
   readonly tokenLayer: SVGGElement;
   readonly nodeLayer: SVGGElement;
+  readonly scanLayer: SVGGElement;
 }
 
 function svg<K extends keyof SVGElementTagNameMap>(
@@ -132,7 +141,26 @@ function createToken(spec: TokenSpec): SVGGElement {
     group.classList.add(spec.selectedCount >= spec.count ? 'is-selected' : 'is-partial');
   }
 
-  group.append(svg('rect', { class: 'token-hit', width: TOKEN, height: TOKEN, rx: 9 }));
+  if (spec.count > 1) {
+    group.append(
+      svg('rect', {
+        class: 'token-stack-shadow',
+        x: 3,
+        y: 3,
+        width: TOKEN - 3,
+        height: TOKEN - 3,
+        rx: 4,
+      }),
+    );
+  }
+  group.append(
+    svg('rect', {
+      class: 'token-hit',
+      width: spec.count > 1 ? TOKEN - 3 : TOKEN,
+      height: spec.count > 1 ? TOKEN - 3 : TOKEN,
+      rx: 4,
+    }),
+  );
   group.append(shapeFor(spec.unit.id));
   group.append(
     label(`×${spec.count}`, {
@@ -268,7 +296,13 @@ function createIntelPill(spec: IntelPillSpec, x: number, y: number): SVGGElement
   }
   if (spec.opacity !== undefined) group.setAttribute('opacity', spec.opacity.toFixed(2));
   const width = Math.max(30, spec.label.length * 10 + 8);
-  group.append(svg('rect', { class: 'intel-bg', width, height: 15, rx: 7.5 }));
+  if (spec.kind === 'contact') {
+    group.append(
+      svg('ellipse', { class: 'intel-bg', cx: width / 2, cy: 7.5, rx: width / 2 - 1, ry: 7 }),
+    );
+  } else {
+    group.append(svg('rect', { class: 'intel-bg', width, height: 15, rx: 7.5 }));
+  }
   group.append(
     label(spec.label, {
       class: 'intel-label',
@@ -316,6 +350,10 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
 
   const zoneLayer = svg('g', { class: 'zones' });
   root.append(zoneLayer);
+  const routeLayer = svg('g', { class: 'route-layer', 'pointer-events': 'none' });
+  const movingLayer = svg('g', { class: 'moving-layer' });
+  const effectLayer = svg('g', { class: 'effect-layer', 'pointer-events': 'none' });
+  root.append(routeLayer, movingLayer, effectLayer);
 
   const zoneX = (zone: ZoneDef) => PAD + zone.position.col * CELL_W;
   const zoneY = (zone: ZoneDef) => PAD + zone.position.row * CELL_H;
@@ -348,6 +386,7 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
       'data-touch-target': '',
       transform: `translate(${zoneX(zone)} ${zoneY(zone)})`,
     });
+    const scanLayer = svg('g', { class: 'scan-layer', 'pointer-events': 'none' });
     const structureLayer = svg('g', { class: 'zone-structures' });
     const intelLayer = svg('g', { class: 'zone-intel' });
     const tokenLayer = svg('g', { class: 'zone-tokens' });
@@ -358,6 +397,7 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
         d: `M 5 19 Q 8 4 32 7 L ${ZONE_W - 27} 5 Q ${ZONE_W - 4} 7 ${ZONE_W - 6} 24 L ${ZONE_W - 8} ${ZONE_H - 16} Q ${ZONE_W - 12} ${ZONE_H - 4} ${ZONE_W - 34} ${ZONE_H - 6} L 23 ${ZONE_H - 5} Q 5 ${ZONE_H - 7} 5 ${ZONE_H - 24} Z`,
       }),
       svg('rect', { class: 'zone-rect', width: ZONE_W, height: ZONE_H, rx: 12 }),
+      scanLayer,
       label(zone.name, { class: 'zone-name', x: 20, y: 13 }),
       structureLayer,
       intelLayer,
@@ -365,10 +405,24 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
       nodeLayer,
     );
     zoneLayer.append(group);
-    parts.set(zone.id, { def: zone, group, structureLayer, intelLayer, tokenLayer, nodeLayer });
+    parts.set(zone.id, {
+      def: zone,
+      group,
+      structureLayer,
+      intelLayer,
+      tokenLayer,
+      nodeLayer,
+      scanLayer,
+    });
   }
 
-  let state: BoardState = { selected: new Set(), targeting: 'none' };
+  let state: BoardState = { selected: new Set(), targeting: 'none', paused: false };
+  let previousView: PlayerView<PlayerSide> | null = null;
+  let motionView: PlayerView<PlayerSide> | null = null;
+  let tickAt = performance.now();
+  let lastVisualTick = 0;
+  let animationFrame: number | null = null;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const pointerStarts = new Map<number, { x: number; y: number }>();
 
   root.addEventListener('pointerdown', (event) => {
@@ -421,7 +475,8 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
         const def = structureById.get(structure.structureType);
         const name = def?.name ?? structure.structureType;
         const hp = structure.hpPercent === null ? '?' : `${Math.round(structure.hpPercent)}%`;
-        return `${name} ${hp}`;
+        const icon = def?.role === 'hq' ? '⌂' : '▣';
+        return `${icon} ${name} ${hp}`;
       })
       .join(' · ');
     const side = structures[0]?.side ?? view.side;
@@ -496,7 +551,18 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
     );
     for (const placement of layout.pills) {
       const spec = specs[placement.index];
-      if (spec) part.intelLayer.append(createIntelPill(spec, placement.x, INTEL_Y));
+      if (!spec) continue;
+      const pill = createIntelPill(spec, placement.x, INTEL_Y);
+      if (spec.kind === 'contact') {
+        const current = view.contacts.find((entry) => entry.contactId === spec.key);
+        const previous = previousView?.contacts.find((entry) => entry.contactId === spec.key);
+        if (current?.scanVerdict === 'noEntity' && previous?.scanVerdict !== 'noEntity') {
+          pill.classList.add('intel-erased');
+        } else if (current && !previous) {
+          pill.classList.add('intel-new');
+        }
+      }
+      part.intelLayer.append(pill);
     }
     if (layout.overflow) {
       const more = createIntelPill(
@@ -519,7 +585,7 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
 
   function renderTokens(part: ZoneParts, view: PlayerView<PlayerSide>): void {
     part.tokenLayer.replaceChildren();
-    const own = view.ownUnits.filter((unit) => unit.zone === part.def.id);
+    const own = view.ownUnits.filter((unit) => unit.zone === part.def.id && unit.movement === null);
     const enemy = view.enemyUnits.filter((unit) => unit.zone === part.def.id);
 
     const ownGroups = new Map<string, OwnUnitView<PlayerSide>[]>();
@@ -643,10 +709,185 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
     title.textContent = `補給節點：${owner}${percent === null ? '' : `（佔領 ${percent}%）`}`;
     mark.append(title);
     part.nodeLayer.append(mark);
+    if (percent !== null) {
+      part.nodeLayer.append(
+        label(`占領 ${percent}%`, {
+          class: 'node-progress',
+          x: ZONE_W - 7,
+          y: 12,
+          'text-anchor': 'end',
+        }),
+      );
+    }
+  }
+
+  /** 實際路段只依玩家視圖繪製；各個同路段單位堆成一個可點選棋子。 */
+  function renderMoving(view: PlayerView<PlayerSide>): void {
+    routeLayer.replaceChildren();
+    movingLayer.replaceChildren();
+    const groups = new Map<string, OwnUnitView<PlayerSide>[]>();
+    for (const unit of view.ownUnits) {
+      if (!unit.movement) continue;
+      const key = JSON.stringify([
+        unit.zone,
+        unit.unitType,
+        unit.movement.nextZone,
+        unit.movement.arrivesAtTick,
+      ]);
+      const list = groups.get(key) ?? [];
+      list.push(unit);
+      groups.set(key, list);
+    }
+    for (const units of groups.values()) {
+      const first = units[0];
+      const from = first && zoneById.get(first.zone);
+      const to = first?.movement && zoneById.get(first.movement.nextZone);
+      const def = first && unitById.get(first.unitType);
+      if (!first || !from || !to || !def) continue;
+      routeLayer.append(
+        svg('path', {
+          class: 'unit-route',
+          d: `M ${zoneX(from) + OWN_TOKEN_X + TOKEN / 2} ${zoneY(from) + TOKEN_Y + TOKEN / 2} L ${centerX(from)} ${centerY(from)} L ${centerX(to)} ${centerY(to)} L ${zoneX(to) + OWN_TOKEN_X + TOKEN / 2} ${zoneY(to) + TOKEN_Y + TOKEN / 2}`,
+        }),
+      );
+      const token = createToken({
+        zone: first.zone,
+        unit: def,
+        side: view.side,
+        count: units.length,
+        hpPercent: averageHp(units),
+        entityIds: units.map((unit) => unit.entityId),
+        selectedCount: units.filter((unit) => state.selected.has(unit.entityId)).length,
+        moving: true,
+        x: zoneX(from) + OWN_TOKEN_X,
+        y: zoneY(from) + TOKEN_Y,
+      });
+      token.classList.add('moving-token');
+      token.setAttribute('data-motion-id', String(first.entityId));
+      movingLayer.append(token);
+    }
+  }
+
+  function rememberView(view: PlayerView<PlayerSide>): void {
+    if (!motionView || view.tick !== motionView.tick) tickAt = performance.now();
+    motionView = view;
+  }
+
+  function motionFrame(now: number): void {
+    animationFrame = null;
+    const view = motionView;
+    if (!view) return;
+    const tick = state.paused
+      ? Math.max(view.tick, Math.min(view.tick + 1, lastVisualTick))
+      : view.tick + Math.min(1, Math.max(0, (now - tickAt) / 100));
+    lastVisualTick = tick;
+    for (const token of movingLayer.querySelectorAll<SVGGElement>('[data-motion-id]')) {
+      const id = Number(token.getAttribute('data-motion-id'));
+      const unit = view.ownUnits.find((entry) => entry.entityId === id);
+      const from = unit && zoneById.get(unit.zone);
+      const to = unit?.movement && zoneById.get(unit.movement.nextZone);
+      if (!unit || !from || !to) continue;
+      const progress = segmentProgress(content, unit, tick, reducedMotion.matches);
+      const point = routePoint(
+        { x: zoneX(from) + OWN_TOKEN_X, y: zoneY(from) + TOKEN_Y },
+        { x: centerX(from) - TOKEN / 2, y: centerY(from) - TOKEN / 2 },
+        { x: centerX(to) - TOKEN / 2, y: centerY(to) - TOKEN / 2 },
+        { x: zoneX(to) + OWN_TOKEN_X, y: zoneY(to) + TOKEN_Y },
+        progress,
+      );
+      token.setAttribute('transform', `translate(${point.x} ${point.y})`);
+    }
+    if (
+      !state.paused &&
+      !reducedMotion.matches &&
+      view.ownUnits.some((unit) => unit.movement !== null)
+    ) {
+      animationFrame = requestAnimationFrame(motionFrame);
+    }
+  }
+
+  function scheduleMotion(): void {
+    if (animationFrame === null) animationFrame = requestAnimationFrame(motionFrame);
+  }
+
+  function animateViewChanges(view: PlayerView<PlayerSide>): void {
+    if (!previousView || view.tick === previousView.tick) return;
+    const priorUnits = previousView.ownUnits;
+    const removed = priorUnits.filter(
+      (unit) => !view.ownUnits.some((next) => next.entityId === unit.entityId),
+    );
+    for (const unit of removed) {
+      const zone = zoneById.get(unit.zone);
+      if (!zone) continue;
+      const marker = svg('g', {
+        class: 'destroyed-marker',
+        transform: `translate(${centerX(zone)} ${centerY(zone)})`,
+      });
+      marker.append(svg('rect', { x: -12, y: -9, width: 24, height: 18, rx: 2 }));
+      marker.append(label('失能', { x: 0, y: 4, 'text-anchor': 'middle' }));
+      effectLayer.append(marker);
+      marker.addEventListener('animationend', () => marker.remove(), { once: true });
+      window.setTimeout(() => marker.remove(), 1200);
+    }
+    const hurtOwn = new Set(
+      view.ownUnits
+        .filter((unit) => {
+          const prior = priorUnits.find((entry) => entry.entityId === unit.entityId);
+          return prior && unit.hpTenths < prior.hpTenths;
+        })
+        .map((unit) => String(unit.entityId)),
+    );
+    for (const token of root.querySelectorAll<SVGGElement>('[data-entity-ids]')) {
+      if ((token.getAttribute('data-entity-ids') ?? '').split(',').some((id) => hurtOwn.has(id)))
+        token.classList.add('hit-flash');
+    }
+    for (const unit of view.enemyUnits) {
+      const prior = previousView.enemyUnits.find((entry) => entry.markerId === unit.markerId);
+      if (!prior || unit.hpPercent >= prior.hpPercent) continue;
+      for (const token of root.querySelectorAll<SVGGElement>('[data-token="enemy"]')) {
+        if (
+          token.getAttribute('data-zone-id') === unit.zone &&
+          token.getAttribute('data-unit-type') === unit.unitType
+        )
+          token.classList.add('hit-flash');
+      }
+    }
+  }
+
+  function acknowledgeOrder(
+    view: PlayerView<PlayerSide>,
+    ids: readonly EntityId<PlayerSide>[],
+    zone: ZoneId,
+  ): void {
+    const target = zoneById.get(zone);
+    if (target) {
+      const mark = svg('circle', {
+        class: 'order-ack',
+        cx: centerX(target),
+        cy: centerY(target),
+        r: 13,
+      });
+      effectLayer.append(mark);
+      mark.addEventListener('animationend', () => mark.remove(), { once: true });
+      window.setTimeout(() => mark.remove(), 1200);
+    }
+    for (const token of root.querySelectorAll<SVGGElement>('[data-entity-ids]')) {
+      const selected = (token.getAttribute('data-entity-ids') ?? '').split(',');
+      if (
+        view.ownUnits.some(
+          (unit) => ids.includes(unit.entityId) && selected.includes(String(unit.entityId)),
+        )
+      ) {
+        token.classList.remove('order-bounce');
+        void token.getBoundingClientRect();
+        token.classList.add('order-bounce');
+      }
+    }
   }
 
   function update(view: PlayerView<PlayerSide>, nextState: BoardState): void {
     state = nextState;
+    rememberView(view);
     for (const [zoneId, part] of parts) {
       const ownUnits = view.ownUnits.filter((unit) => unit.zone === zoneId);
       const seen = view.seenZones.includes(zoneId);
@@ -669,10 +910,13 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
       part.group.setAttribute('data-node-owner', node?.owner ?? 'none');
       part.group.setAttribute('data-seen', seen ? 'true' : 'false');
       part.group.classList.toggle('is-seen', seen);
-      part.group.classList.toggle(
-        'is-scanned',
-        view.intel.scan.active.some((s) => s.zone === zoneId),
-      );
+      const scanning = view.intel.scan.active.some((scan) => scan.zone === zoneId);
+      part.group.classList.toggle('is-scanned', scanning);
+      if (scanning && !part.scanLayer.firstChild) {
+        part.scanLayer.append(
+          svg('circle', { class: 'scan-wave', cx: ZONE_W / 2, cy: ZONE_H / 2, r: 24 }),
+        );
+      } else if (!scanning) part.scanLayer.replaceChildren();
       part.group.classList.toggle(
         'is-selected',
         ownUnits.some((unit) => state.selected.has(unit.entityId)),
@@ -687,9 +931,15 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
       renderTokens(part, view);
       renderNode(part, view);
     }
+    renderMoving(view);
+    animateViewChanges(view);
+    previousView = view;
+    scheduleMotion();
   }
 
   function updateTiming(view: PlayerView<PlayerSide>): void {
+    rememberView(view);
+    scheduleMotion();
     for (const pill of root.querySelectorAll<SVGGElement>('[data-last-seen-tick]')) {
       const lastSeenTick = Number(pill.getAttribute('data-last-seen-tick'));
       if (!Number.isFinite(lastSeenTick)) continue;
@@ -715,5 +965,13 @@ export function createBoard(content: ContentBundle, handlers: BoardHandlers): Bo
     }
   }
 
-  return { element: root, update, updateTiming };
+  return {
+    element: root,
+    update,
+    updateTiming,
+    acknowledgeOrder,
+    dispose() {
+      if (animationFrame !== null) cancelAnimationFrame(animationFrame);
+    },
+  };
 }

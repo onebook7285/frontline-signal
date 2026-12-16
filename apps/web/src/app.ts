@@ -476,6 +476,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
       decoyActive: view.intel.decoy.activeCount,
       selected: [...state.selected].sort((left, right) => left - right),
       targeting: state.targeting,
+      paused: session.isPaused(),
       outcome: view.outcome,
     });
   }
@@ -575,6 +576,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
         moveBody([...state.selected], zoneId),
         `已送出移動：${count} 個單位 → ${zoneName(zoneId)}。`,
       );
+      board.acknowledgeOrder(view, [...state.selected], zoneId);
       return;
     }
 
@@ -918,7 +920,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     const signature = boardSignature(view);
     if (signature !== lastBoardSignature) {
       lastBoardSignature = signature;
-      board.update(view, { selected: state.selected, targeting: state.targeting });
+      board.update(view, { selected: state.selected, targeting: state.targeting, paused });
     } else {
       board.updateTiming(view);
     }
@@ -989,6 +991,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     destroy(): void {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       unsubscribe();
+      board.dispose();
       session.dispose();
     },
   };
