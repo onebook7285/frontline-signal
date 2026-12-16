@@ -1,13 +1,13 @@
 /// <reference lib="dom" />
 // @ts-check
-/* global document, getComputedStyle, HTMLButtonElement, HTMLElement, PointerEvent, innerHeight, innerWidth */
+/* global document, getComputedStyle, HTMLButtonElement, HTMLElement, MediaRecorder, PointerEvent, innerHeight, innerWidth, window */
 // CP1-06：以 headless Chromium 對 packages/sim 的真資料 GameLoop＋B 方 AI 跑完整灰盒 smoke。
 // 流程：開局 → 生產 → 下令 → 暫停／繼續 → 打完一局 → 結算 → 下載事件 JSON → 分析腳本解析。
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createReadStream, readFileSync } from 'node:fs';
-import { mkdir, readFile, stat } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -780,6 +780,153 @@ async function runLayoutScenarios(browser, baseUrl) {
  * @param {Browser} browser
  * @param {string} baseUrl
  */
+/**
+ * CP1-06d：音訊解鎖、靜音與背景靜音。
+ * 以 init script 包住 AudioContext，只計數建立次數與 oscillator.start，
+ * 不依賴實際喇叭輸出。
+ * @param {Browser} browser
+ * @param {string} baseUrl
+ */
+async function runAudioScenario(browser, baseUrl) {
+  const context = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+  const page = await context.newPage();
+  /** @type {string[]} */
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`);
+  });
+
+  await page.goto(`${baseUrl}?speed=${SPEED}`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.board');
+  await page.waitForSelector('#howto:not([hidden])');
+
+  const audioState = () =>
+    page.evaluate(() => ({
+      contexts: document.documentElement.dataset['audioContexts'],
+      voices: document.documentElement.dataset['audioVoices'],
+      unlocked: document.documentElement.dataset['audioUnlocked'],
+      hidden: document.documentElement.dataset['audioHidden'],
+    }));
+
+  const beforeClick = await audioState();
+  assert.equal(beforeClick.contexts, '0', '第一次點擊前就建立了 AudioContext');
+  assert.equal(beforeClick.voices, '0', '第一次點擊前就排程了聲音');
+  assert.equal(beforeClick.unlocked, 'false');
+
+  await tap(page, '[data-action="howto-close"]', false);
+  await page.waitForTimeout(500);
+  const afterClick = await audioState();
+  assert.equal(afterClick.contexts, '1', '第一次點擊後沒有建立 AudioContext');
+  assert.equal(afterClick.unlocked, 'true');
+
+  // 錄下同一組合成引擎的實際輸出，存成 CI artifact；不進 repo。
+  const recordingStarted = await page.evaluate(() => {
+    const w = /** @type {any} */ (window);
+    const engine = w.__frontlineAudio;
+    if (!engine?.createRecordingStream) return false;
+    const stream = engine.createRecordingStream();
+    if (!stream) return false;
+    const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+    w.__audioRecorder = recorder;
+    w.__audioChunks = [];
+    recorder.addEventListener('dataavailable', (event) => {
+      if (event.data.size > 0) w.__audioChunks.push(event.data);
+    });
+    recorder.start(100);
+    return true;
+  });
+  assert.ok(recordingStarted, '無法開始錄製音效 demo');
+
+  // 關閉音效後，下令確認不應再排程聲音。
+  await tap(page, '[data-action="howto"]', false);
+  await page.waitForSelector('#howto:not([hidden])');
+  await tap(page, '[data-audio-toggle="sfx"]', false);
+  assert.equal(
+    await page.locator('[data-audio-toggle="sfx"]').getAttribute('aria-pressed'),
+    'false',
+  );
+  await tap(page, '[data-action="howto-close"]', false);
+  await page.locator('#howto').waitFor({ state: 'hidden' });
+  const mutedVoices = Number((await audioState()).voices);
+  await tap(page, '[data-action="produce"]', false);
+  await tap(page, '[data-produce-unit="infantry"]', false);
+  await waitForDataset(page, '#status', 'commandCount', '1', 3000);
+  await page.waitForTimeout(600);
+  assert.equal(Number((await audioState()).voices), mutedVoices, '音效關閉後仍排程了聲音');
+
+  // 重新開啟音效後，下令確認應該恢復出聲。
+  await tap(page, '[data-action="howto"]', false);
+  await page.waitForSelector('#howto:not([hidden])');
+  await tap(page, '[data-audio-toggle="sfx"]', false);
+  await tap(page, '[data-action="howto-close"]', false);
+  await page.locator('#howto').waitFor({ state: 'hidden' });
+  const enabledVoices = Number((await audioState()).voices);
+  await tap(page, '[data-action="produce"]', false);
+  await tap(page, '[data-produce-unit="infantry"]', false);
+  await waitForDataset(page, '#status', 'commandCount', '2', 3000);
+  await page.waitForTimeout(400);
+  assert.ok(Number((await audioState()).voices) > enabledVoices, '重新開啟音效後仍沒有聲音');
+
+  // 再補掃描與假接觸的聲音，讓 demo 涵蓋情報 cue。
+  const zones = page.locator('.zone[data-zone-id]');
+  await tap(page, '[data-action="scan"]', false);
+  await tapLocator(page, zones.nth(1), false, { position: { x: 8, y: 8 } });
+  await waitForDataset(page, '#status', 'commandCount', '3', 3000);
+  await page.waitForTimeout(600);
+  await tap(page, '[data-action="decoy"]', false);
+  const seenZone = page.locator('.zone[data-seen="true"]').first();
+  await tapLocator(page, seenZone, false, { position: { x: 8, y: 8 } });
+  await waitForDataset(page, '#status', 'commandCount', '4', 3000);
+  await page.waitForTimeout(2500);
+
+  const audioBase64 = await page.evaluate(async () => {
+    const w = /** @type {any} */ (window);
+    const recorder = w.__audioRecorder;
+    if (!recorder) return null;
+    const stopped = new Promise((resolve) => {
+      recorder.addEventListener('stop', resolve, { once: true });
+    });
+    recorder.stop();
+    await stopped;
+    const blob = new Blob(w.__audioChunks, { type: 'audio/webm' });
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = '';
+    const chunk = 0x8000;
+    for (let index = 0; index < bytes.length; index += chunk) {
+      binary += String.fromCharCode(...bytes.subarray(index, index + chunk));
+    }
+    return btoa(binary);
+  });
+  assert.ok(audioBase64, '沒有取得錄音資料');
+  const audioFile = join(outputDir, 'cp1-06d-audio-demo.webm');
+  await writeFile(audioFile, Buffer.from(audioBase64, 'base64'));
+  const audioInfo = await stat(audioFile);
+  assert.ok(audioInfo.size > 1000, `音效 demo 檔案太小：${audioInfo.size} bytes`);
+  console.log(`test:e2e：音效 demo 已錄製（${audioInfo.size} bytes）。`);
+
+  // 背景時 master 靜音。
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.equal((await audioState()).hidden, 'true', '切到背景時沒有靜音');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.equal((await audioState()).hidden, 'false', '回到前景時沒有恢復');
+
+  assert.deepEqual(errors, [], '音效 scenario：瀏覽器有錯誤');
+  await context.close();
+  console.log('test:e2e：音訊解鎖、靜音與背景靜音通過。');
+}
+
+/**
+ * 頁面一開就在背景時，app 必須直接進背景暫停；恢復後 tick 才能推進。
+ * @param {Browser} browser
+ * @param {string} baseUrl
+ */
 async function runInitialHiddenScenario(browser, baseUrl) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
@@ -827,6 +974,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   try {
     await runLayoutScenarios(browser, url);
+    await runAudioScenario(browser, url);
     /** @type {Scenario[]} */
     const scenarios = [
       {
