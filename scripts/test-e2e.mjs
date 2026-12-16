@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // @ts-check
-/* global document, getComputedStyle, HTMLButtonElement, PointerEvent */
+/* global document, getComputedStyle, HTMLButtonElement, HTMLElement, PointerEvent, innerHeight, innerWidth */
 // CP1-06：以 headless Chromium 對 packages/sim 的真資料 GameLoop＋B 方 AI 跑完整灰盒 smoke。
 // 流程：開局 → 生產 → 下令 → 暫停／繼續 → 打完一局 → 結算 → 下載事件 JSON → 分析腳本解析。
 
@@ -210,6 +210,19 @@ async function runScenario(browser, baseUrl, scenario) {
 
   await page.goto(`${baseUrl}?speed=${SPEED}`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.board');
+
+  // CP1-06b：開局自動顯示說明並暫停；按「開始」後才開始計時。
+  await page.waitForSelector('#howto:not([hidden])');
+  const howToTick = Number(await page.locator('[data-field="tick"]').textContent());
+  await page.waitForTimeout(300);
+  assert.equal(
+    Number(await page.locator('[data-field="tick"]').textContent()),
+    howToTick,
+    `${scenario.name}：說明面板開啟時 tick 仍在推進`,
+  );
+  await tap(page, '[data-action="howto-close"]', scenario.hasTouch);
+  await page.locator('#howto').waitFor({ state: 'hidden' });
+  await waitForDataset(page, '.app-shell', 'sessionState', 'running');
 
   assert.match(await page.title(), /Frontline Signal/);
   assert.equal(
@@ -429,15 +442,16 @@ async function runScenario(browser, baseUrl, scenario) {
   await waitForDataset(page, '#status', 'lastFeedbackCommand', 'decoy', 3000);
 
   // 情報列表必須列出計數中的每一筆，不能因同區過多而消失。
+  await tap(page, '[data-action="toggle-intel"]', scenario.hasTouch);
+  await page.waitForSelector('#intel-panel:not([hidden])');
   const intelEntries = await page.locator('#intel-list [data-intel-entry]').count();
   const intelCount = Number.parseInt(
     (await page.locator('[data-field="intel-count"]').textContent()) ?? '0',
     10,
   );
   assert.equal(intelEntries, intelCount, `${scenario.name}：情報列表筆數與計數不一致`);
-  if (intelCount > 0) {
-    assert.ok(await page.locator('#intel-panel').isVisible());
-  }
+  await tap(page, '[data-action="close-intel"]', scenario.hasTouch);
+  await page.locator('#intel-panel').waitFor({ state: 'hidden' });
 
   // 從暫停按鈕外拖入放開，不能觸發暫停。
   const pauseButton = page.locator('[data-action="pause"]');
@@ -588,6 +602,180 @@ async function runScenario(browser, baseUrl, scenario) {
 }
 
 /**
+ * CP1-06b：三種尺寸都要一眼看到整張地圖；說明面板開啟／關閉各留一張截圖。
+ * 驗收：8 個區的 bounding box 都在 viewport 內，且不與狀態列、按鈕列重疊。
+ * @param {Browser} browser
+ * @param {string} baseUrl
+ */
+async function runLayoutScenarios(browser, baseUrl) {
+  const scenarios = [
+    { name: '1280x800', viewport: { width: 1280, height: 800 }, hasTouch: false },
+    { name: '1024x768', viewport: { width: 1024, height: 768 }, hasTouch: true },
+    { name: '768x1024', viewport: { width: 768, height: 1024 }, hasTouch: true },
+  ];
+  await mkdir(outputDir, { recursive: true });
+
+  for (const scenario of scenarios) {
+    const context = await browser.newContext({
+      viewport: scenario.viewport,
+      hasTouch: scenario.hasTouch,
+      isMobile: scenario.hasTouch,
+      deviceScaleFactor: scenario.hasTouch ? 2 : 1,
+    });
+    const page = await context.newPage();
+    /** @type {string[]} */
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console: ${message.text()}`);
+    });
+
+    await page.goto(`${baseUrl}?speed=${SPEED}`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.board');
+    await page.waitForSelector('#howto:not([hidden])');
+
+    // 說明面板要在同一個畫面內讀完，且遊戲暫停。
+    const howToBox = await page.evaluate(() => {
+      const card = document.querySelector('.howto-card');
+      if (!(card instanceof HTMLElement)) return null;
+      const rect = card.getBoundingClientRect();
+      return {
+        top: rect.top,
+        bottom: rect.bottom,
+        scrollHeight: card.scrollHeight,
+        clientHeight: card.clientHeight,
+      };
+    });
+    assert.ok(howToBox, `${scenario.name}：找不到說明面板`);
+    assert.ok(howToBox.top >= 0, `${scenario.name}：說明面板超出畫面上緣`);
+    assert.ok(
+      howToBox.bottom <= scenario.viewport.height,
+      `${scenario.name}：說明面板超出畫面下緣`,
+    );
+    assert.ok(
+      howToBox.scrollHeight <= howToBox.clientHeight + 1,
+      `${scenario.name}：說明面板需要捲動才讀得完`,
+    );
+    const tickAtOpen = Number(await page.locator('[data-field="tick"]').textContent());
+    await page.waitForTimeout(350);
+    assert.equal(
+      Number(await page.locator('[data-field="tick"]').textContent()),
+      tickAtOpen,
+      `${scenario.name}：說明面板開啟時 tick 仍在推進`,
+    );
+    await page.screenshot({
+      path: join(outputDir, `cp1-06b-${scenario.name}-howto.png`),
+    });
+
+    await tap(page, '[data-action="howto-close"]', scenario.hasTouch);
+    await page.locator('#howto').waitFor({ state: 'hidden' });
+    await waitForDataset(page, '.app-shell', 'sessionState', 'running');
+    await page.waitForTimeout(300);
+    assert.ok(
+      Number(await page.locator('[data-field="tick"]').textContent()) > tickAtOpen,
+      `${scenario.name}：關閉說明後 tick 沒有開始推進`,
+    );
+
+    const layout = await page.evaluate(() => {
+      /** @param {Element} element */
+      const box = (element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          x: rect.x,
+          y: rect.y,
+          right: rect.right,
+          bottom: rect.bottom,
+          width: rect.width,
+          height: rect.height,
+        };
+      };
+      const status = document.querySelector('#status');
+      const action = document.querySelector('#action-bar');
+      if (!(status instanceof HTMLElement) || !(action instanceof HTMLElement)) return null;
+      return {
+        viewport: { width: innerWidth, height: innerHeight },
+        status: box(status),
+        action: box(action),
+        zones: [...document.querySelectorAll('.zone[data-zone-id]')].map((zone) => ({
+          id: zone.getAttribute('data-zone-id'),
+          ...box(zone),
+        })),
+        targets: [...document.querySelectorAll('button, [data-touch-target]')]
+          .filter(
+            /** @param {Element} element */ (element) => {
+              const style = getComputedStyle(element);
+              return (
+                style.display !== 'none' &&
+                style.visibility !== 'hidden' &&
+                element.getClientRects().length > 0
+              );
+            },
+          )
+          .map((element) => {
+            const rect = element.getBoundingClientRect();
+            return {
+              label: (element.getAttribute('aria-label') ?? element.textContent ?? '')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .slice(0, 30),
+              width: rect.width,
+              height: rect.height,
+            };
+          }),
+      };
+    });
+    assert.ok(layout, `${scenario.name}：找不到狀態列或按鈕列`);
+    assert.equal(layout.zones.length, EXPECTED_ZONES, `${scenario.name}：區域數量不正確`);
+    for (const zone of layout.zones) {
+      assert.ok(zone.x >= 0 && zone.y >= 0, `${scenario.name}：${zone.id} 超出畫面左上緣`);
+      assert.ok(
+        zone.right <= layout.viewport.width && zone.bottom <= layout.viewport.height,
+        `${scenario.name}：${zone.id} 超出畫面右下緣`,
+      );
+      assert.ok(zone.y >= layout.status.bottom, `${scenario.name}：${zone.id} 與頂部狀態列重疊`);
+      assert.ok(zone.bottom <= layout.action.y, `${scenario.name}：${zone.id} 與底部按鈕列重疊`);
+    }
+    layout.targets.forEach((target, index) => {
+      assert.ok(
+        target.width >= 44 && target.height >= 44,
+        `${scenario.name}：第 ${index + 1} 個觸控目標「${target.label}」小於 44 px`,
+      );
+    });
+    await page.screenshot({
+      path: join(outputDir, `cp1-06b-${scenario.name}-board.png`),
+    });
+
+    // 隨時重開說明：開啟時暫停，關閉後恢復。
+    await tap(page, '[data-action="howto"]', scenario.hasTouch);
+    await page.waitForSelector('#howto:not([hidden])');
+    const tickBeforeReopen = Number(await page.locator('[data-field="tick"]').textContent());
+    await page.waitForTimeout(300);
+    assert.equal(
+      Number(await page.locator('[data-field="tick"]').textContent()),
+      tickBeforeReopen,
+      `${scenario.name}：重開說明時 tick 仍在推進`,
+    );
+    await tap(page, '[data-action="howto-close"]', scenario.hasTouch);
+    await page.locator('#howto').waitFor({ state: 'hidden' });
+    await waitForDataset(page, '.app-shell', 'sessionState', 'running');
+    await page.waitForTimeout(300);
+    assert.ok(
+      Number(await page.locator('[data-field="tick"]').textContent()) > tickBeforeReopen,
+      `${scenario.name}：關閉重開的說明後 tick 沒有恢復`,
+    );
+
+    assert.deepEqual(errors, [], `${scenario.name}：瀏覽器有錯誤`);
+    await context.close();
+    console.log(`test:e2e：${scenario.name} 地圖與說明面板通過。`);
+  }
+}
+
+/**
+ * 頁面一開就在背景時，app 必須直接進背景暫停；恢復後 tick 才能推進。
+ * @param {Browser} browser
+ * @param {string} baseUrl
+ */
+/**
  * 頁面一開就在背景時，app 必須直接進背景暫停；恢復後 tick 才能推進。
  * @param {Browser} browser
  * @param {string} baseUrl
@@ -600,6 +788,7 @@ async function runInitialHiddenScenario(browser, baseUrl) {
   });
   await page.goto(`${baseUrl}?speed=${SPEED}`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.board');
+  await page.waitForSelector('#howto:not([hidden])');
   await waitForDataset(page, '.app-shell', 'sessionState', 'paused');
   assert.equal(await page.locator('.app-shell').getAttribute('data-pause-reason'), 'background');
   const tickBefore = Number(await page.locator('[data-field="tick"]').textContent());
@@ -609,6 +798,8 @@ async function runInitialHiddenScenario(browser, baseUrl) {
     tickBefore,
     '初始背景暫停時 tick 仍在推進',
   );
+  await tap(page, '[data-action="howto-close"]', false);
+  await page.locator('#howto').waitFor({ state: 'hidden' });
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
     document.dispatchEvent(new Event('visibilitychange'));
@@ -635,6 +826,7 @@ async function main() {
   const { server, url } = await serveDist();
   const browser = await chromium.launch({ headless: true });
   try {
+    await runLayoutScenarios(browser, url);
     /** @type {Scenario[]} */
     const scenarios = [
       {
