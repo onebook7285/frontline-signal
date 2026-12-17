@@ -25,6 +25,8 @@
     "check:schema": "node scripts/check-schema.mjs",
     "test": "vitest run",
     "test:e2e": "node scripts/test-e2e.mjs",
+    "replay:playtest": "node scripts/replay-playtest.mjs",
+    "fixture:replay": "node scripts/generate-replay-fixture.mjs",
     "analyze:playtest": "node scripts/analyze-playtest.mjs",
     "verify": "npm run lint && npm run typecheck && npm run check:workflows && npm run check:schema && npm run test"
   },
