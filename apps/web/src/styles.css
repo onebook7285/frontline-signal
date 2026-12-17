@@ -1079,3 +1079,509 @@ body {
     padding: 14px;
   }
 }
+
+/* 戰略尺度：木桌、紙圖與琺瑯棋子；地形由 SVG 幾何產生。 */
+:root {
+  color-scheme: dark;
+  --bg: #251b15;
+  --panel: #413128;
+  --panel-2: #e9ddbd;
+  --line: #7b6046;
+  --text: #f3e6c8;
+  --muted: #d0bfa1;
+  --own: #285f8a;
+  --enemy: #c66f30;
+  --intel: #594137;
+  --warn: #e3b25e;
+  --ok: #90bc9c;
+}
+
+html,
+body {
+  background: #241a14;
+}
+
+.app-shell {
+  background:
+    radial-gradient(ellipse at 48% -20%, #765439 0%, transparent 55%),
+    repeating-linear-gradient(94deg, #35231a 0, #493022 4px, #39251b 8px, #3f291d 60px);
+}
+
+.hud h1,
+.howto-head h2,
+.settlement-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.03em;
+}
+
+.subtitle,
+.hud-title,
+.production-head h2,
+.eyebrow,
+.action-label {
+  font-family: ui-monospace, 'Courier New', monospace;
+}
+
+.chip,
+.status,
+.intel-panel,
+.unit-picker {
+  background: #34281f;
+  border-color: #80684d;
+}
+
+.action,
+.ghost-action,
+.primary-action,
+.prod-option,
+.unit-option {
+  color: #352a20;
+  background: linear-gradient(#f1e7cc, #d3c3a0);
+  border: 1px solid #8c7758;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 2px rgb(91 65 42 / 12%),
+    0 2px 3px rgb(0 0 0 / 25%);
+}
+
+.action-meta,
+.prod-cost {
+  color: #62513e;
+}
+.action[data-active='true'],
+.unit-option[data-selected='true'] {
+  color: #202a2b;
+  border-color: #295c77;
+  background: #d4dfd5;
+}
+
+.board-wrap {
+  padding: 5px;
+  border: 1px solid #8e704a;
+  border-radius: 3px;
+  background: #b59a70;
+  box-shadow:
+    0 5px 16px rgb(0 0 0 / 40%),
+    inset 0 0 0 2px #e5d6b3;
+}
+
+.board {
+  background: #e3d6b3;
+}
+.map-paper {
+  fill: #e7dbba;
+}
+.map-fields {
+  stroke: #998e6c;
+  stroke-width: 0.6;
+  opacity: 0.44;
+}
+.map-field {
+  fill: #c7bf97;
+}
+.map-field.field-1 {
+  fill: #dcd09e;
+}
+.map-field.field-2 {
+  fill: #bec5a4;
+}
+.map-field.field-3 {
+  fill: #ddd3b1;
+}
+.map-contours {
+  fill: none;
+  stroke: #9f8c68;
+  stroke-width: 0.65;
+  opacity: 0.5;
+}
+.map-forest {
+  fill: #7f8a68;
+  stroke: #758060;
+  stroke-width: 0.6;
+  opacity: 0.48;
+}
+.map-imprint {
+  fill: #77664c;
+  font:
+    bold 9px ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+}
+.map-note {
+  fill: #77664c;
+  font:
+    7px ui-monospace,
+    monospace;
+  letter-spacing: 0.05em;
+}
+.link {
+  stroke: #a17e58;
+  stroke-width: 5;
+  stroke-linecap: round;
+  opacity: 0.72;
+}
+.link.link-lateral {
+  stroke: #8d5a44;
+  stroke-width: 4;
+  stroke-dasharray: 7 5;
+}
+.zone-control {
+  fill: transparent;
+  stroke: transparent;
+  pointer-events: none;
+}
+.zone[data-control='own'] .zone-control {
+  fill: #507a91;
+  fill-opacity: 0.13;
+  stroke: #517c95;
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+}
+.zone[data-control='enemy'] .zone-control {
+  fill: #c98452;
+  fill-opacity: 0.13;
+  stroke: #ac6845;
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+}
+.zone .zone-rect,
+.zone.is-seen .zone-rect,
+.zone[data-control] .zone-rect,
+.zone[data-hq] .zone-rect {
+  fill: transparent;
+  stroke: transparent;
+}
+.zone.is-selected .zone-rect,
+.zone.is-target .zone-rect {
+  fill: #f5e5a9;
+  fill-opacity: 0.2;
+  stroke: #6e6039;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 3;
+}
+.zone.is-scanned .zone-rect {
+  fill: #ebd996;
+  fill-opacity: 0.16;
+  stroke: #80672f;
+  stroke-width: 1.5;
+}
+.zone-name,
+.zone[data-hq] .zone-name {
+  fill: #443b2e;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+.structure-chip {
+  fill: #514638;
+  font-family: ui-monospace, monospace;
+}
+.node-mark.owner-own,
+.node-mark.owner-enemy,
+.node-mark.owner-neutral {
+  fill: #493c2d;
+  font-size: 12px;
+}
+.token.own {
+  color: #f3ead6;
+}
+.token.enemy {
+  color: #fff4df;
+}
+.token.own .token-hit {
+  fill: #315f7e;
+  stroke: #183c55;
+  stroke-width: 2;
+}
+.token.enemy .token-hit {
+  fill: #b9652e;
+  stroke: #713c21;
+  stroke-width: 1.5;
+  stroke-dasharray: none;
+}
+.token.is-selected .token-hit {
+  fill: #497e94;
+  stroke: #f3e3a8;
+  stroke-width: 3;
+}
+.token-shape,
+.legend-unit-shape {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.token.enemy .token-shape {
+  fill: none;
+  stroke: currentColor;
+}
+.token-shape .symbol-dot,
+.legend-unit-shape .symbol-dot {
+  fill: currentColor;
+  stroke: none;
+}
+.token-count,
+.token-name,
+.token-side {
+  fill: #fff5df;
+}
+.hp-track {
+  fill: #3d342b;
+}
+.hp-fill.side-own {
+  fill: #a9d2d9;
+}
+.hp-fill.side-enemy {
+  fill: #ffdb9d;
+}
+.intel-bg {
+  fill: #e9debf;
+  stroke: #534539;
+  stroke-width: 1.2;
+  stroke-dasharray: 3 2;
+}
+.intel-label {
+  fill: #493a2d;
+  font-weight: 700;
+}
+.contact-scan .intel-bg {
+  fill: #eadcae;
+  stroke: #85703c;
+}
+.contact-no-entity .intel-bg {
+  fill: #e0d6b9;
+  stroke: #886758;
+}
+.marker-last-known .intel-bg {
+  fill: #e7deca;
+  stroke: #847e70;
+}
+.marker-last-known .intel-label {
+  fill: #625c51;
+}
+.marker-decoy .intel-bg {
+  fill: #d2dcda;
+  stroke: #55717c;
+}
+.legend-control::before {
+  border-radius: 1px;
+}
+.legend-own::before {
+  background: #315f7e;
+  border-color: #a9c4d0;
+}
+.legend-enemy::before {
+  background: #b9652e;
+  border-color: #e5bf99;
+  transform: rotate(45deg) scale(0.8);
+}
+.legend-neutral::before {
+  background: #b6aa8b;
+  border-color: #d6c8a5;
+}
+.legend-hq {
+  border-color: #d2b98a;
+}
+.legend-unit-shape {
+  color: #eadbbd;
+}
+.howto-overlay,
+.settlement {
+  background: rgb(29 21 15 / 88%);
+}
+.howto-card,
+.settlement-card {
+  color: #34281e;
+  background: #e6d9b8;
+  border: 2px solid #8f7651;
+  border-radius: 3px;
+  box-shadow: 0 12px 50px #100c09;
+}
+.howto-section {
+  background: #d7c8a3;
+  border-radius: 2px;
+}
+.howto-section li,
+.howto-meta,
+.howto-foot,
+.settlement-meta,
+.muted,
+.settlement th {
+  color: #584a38;
+}
+.settlement-title,
+.settlement-card.is-victory .settlement-title,
+.settlement-card.is-defeat .settlement-title,
+.settlement-card.is-draw .settlement-title {
+  color: #573b2d;
+}
+
+/* 回饋只依 PlayerView 差異：不從事件流推測敵方真相。 */
+.unit-route {
+  fill: none;
+  stroke: #326b83;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  opacity: 0.8;
+}
+.order-ack {
+  fill: none;
+  stroke: #765332;
+  stroke-width: 3;
+  animation: order-ring 0.7s ease-out both;
+}
+.order-bounce > * {
+  animation: order-hop 0.3s ease-out;
+}
+.scan-wave {
+  fill: none;
+  stroke: #896e36;
+  stroke-width: 2;
+  stroke-dasharray: 10 4;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: radar-wave 2s ease-out infinite;
+}
+.intel-new {
+  animation: contact-signal 0.8s steps(3, end) both;
+}
+.intel-erased {
+  animation: eraser 0.75s ease-out both;
+}
+.hit-flash > .token-hit {
+  animation: impact 0.38s ease-out;
+}
+.destroyed-marker {
+  animation: fade-away 0.85s ease-out both;
+}
+.destroyed-marker rect {
+  fill: #7c6e58;
+  stroke: #3f352a;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: marker-flip 0.75s ease-in both;
+}
+.destroyed-marker text {
+  fill: #f6ecd4;
+  font:
+    bold 8px system-ui,
+    sans-serif;
+}
+@keyframes order-ring {
+  from {
+    opacity: 1;
+    stroke-width: 5;
+  }
+  to {
+    opacity: 0;
+    stroke-width: 1;
+  }
+}
+@keyframes order-hop {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes radar-wave {
+  from {
+    opacity: 0.8;
+    transform: scale(0.35);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+@keyframes contact-signal {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.35;
+  }
+  60% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes eraser {
+  from {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+  to {
+    opacity: 0.65;
+    clip-path: inset(0 0 0 20%);
+  }
+}
+@keyframes impact {
+  0% {
+    filter: brightness(1.35);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+@keyframes marker-flip {
+  to {
+    transform: rotate(80deg) scaleX(0.3);
+  }
+}
+@keyframes fade-away {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes fade-in-only {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .order-ack,
+  .scan-wave,
+  .intel-new,
+  .intel-erased,
+  .destroyed-marker {
+    animation: fade-in-only 0.25s ease-out both;
+  }
+  .destroyed-marker rect,
+  .order-bounce > *,
+  .hit-flash > .token-hit {
+    animation: fade-in-only 0.25s ease-out both;
+  }
+  .moving-token {
+    transition: none;
+  }
+}
+.token-stack-shadow {
+  fill: #1c4159;
+  stroke: #d0b98e;
+  stroke-width: 1;
+}
+.contact-real .intel-bg {
+  stroke: #584137;
+  stroke-width: 1.5;
+  stroke-dasharray: 7 1 3 1;
+}
+.node-progress {
+  fill: #504735;
+  font:
+    700 9px ui-monospace,
+    monospace;
+}
+.contact-loss {
+  fill: #b9652e;
+  stroke: #713c21;
+  stroke-width: 1.5;
+  animation: fade-away 0.5s ease-out both;
+}
