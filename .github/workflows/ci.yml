@@ -30,6 +30,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run verify
+      # A06：sim 壓測基準。CI 數字只作參考，不當門檻（不以 CI 數據冒充真機）。
+      - run: npm run bench:sim
 
   e2e:
     name: e2e

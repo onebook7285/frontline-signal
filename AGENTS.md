@@ -34,6 +34,7 @@
 | `npm run analyze:playtest` | 試玩指標分析：`npm run analyze:playtest -- <事件紀錄.json>…`（情報影響部署、欺敵有效、局長） |
 | `npm run replay:playtest` | 試玩匯出重現：`npm run replay:playtest -- <事件紀錄.json>…`，用 `runReplay` 重跑 schema 2 匯出的指令序列並比對 `hashEvents`（一致回傳 0） |
 | `npm run fixture:replay` | 重新產生 `fixtures/playtest/replay-export.json`（規則、AI 或匯出格式變動後） |
+| `npm run bench:sim` | sim 壓測基準：正常負載 60／高負載 120 可動單位，每 tick（step＋`buildPlayerView`）耗時 p50／p95／max 與事件數；`-- --json` 印 JSON、`-- --out <檔>` 另存。CI 數字只作參考。瀏覽器版在 dev server 的 `/bench.html`（只有 dev 與 `VITE_E2E=1` 建置有） |
 
 ## 公開 repo 規則
 
