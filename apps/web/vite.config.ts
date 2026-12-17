@@ -28,6 +28,15 @@ function rulesVersion(): string {
   return rules.rulesVersion;
 }
 
+/**
+ * A06：sim 壓測頁（bench.html）只在 dev server 與 e2e 建置（VITE_E2E=1）提供；
+ * 正式建置（npm run build／build:pages）不放進 input，產物裡就沒有這一頁（比照 ?speed=）。
+ */
+const benchInput: Record<string, string> =
+  process.env['VITE_E2E'] === '1'
+    ? { bench: fileURLToPath(new URL('./bench.html', import.meta.url)) }
+    : {};
+
 export default defineConfig({
   base: './',
   define: {
@@ -41,6 +50,7 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         version: fileURLToPath(new URL('./version.html', import.meta.url)),
+        ...benchInput,
       },
     },
   },
