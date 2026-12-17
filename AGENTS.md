@@ -32,6 +32,8 @@
 | `npm run build` | 產出靜態檔 |
 | `npm run build:pages` | 以 GitHub Pages 子路徑 `/frontline-signal/` 建置試玩版（`pages.yml` 與本機驗證共用） |
 | `npm run analyze:playtest` | 試玩指標分析：`npm run analyze:playtest -- <事件紀錄.json>…`（情報影響部署、欺敵有效、局長） |
+| `npm run replay:playtest` | 試玩匯出重現：`npm run replay:playtest -- <事件紀錄.json>…`，用 `runReplay` 重跑 schema 2 匯出的指令序列並比對 `hashEvents`（一致回傳 0） |
+| `npm run fixture:replay` | 重新產生 `fixtures/playtest/replay-export.json`（規則、AI 或匯出格式變動後） |
 
 ## 公開 repo 規則
 

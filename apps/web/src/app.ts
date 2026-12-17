@@ -749,7 +749,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
   }
 
   function downloadEvents(result: MatchResult): void {
-    const payload = buildEventExport(result.view, result.events, session.seed);
+    const payload = buildEventExport(result.view, result.events, result.replay);
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');

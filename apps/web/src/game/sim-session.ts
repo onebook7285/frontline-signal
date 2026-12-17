@@ -79,6 +79,13 @@ export class SimSession implements GameSession {
       view: this.view,
       stats: deriveMatchStats(this.events),
       events: [...this.events],
+      // 指令記錄點：GameLoop.advance() 把每 tick 的指令送進 step 前寫入 commandLog
+      // （暫停中排入的指令已改成實際生效的 tick），所以這就是 sim 收到的完整指令序列。
+      replay: {
+        rulesVersion: this.view.rulesVersion,
+        seed: this.seed,
+        commands: [...this.loop.commandLog],
+      },
     };
   }
 

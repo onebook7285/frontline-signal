@@ -7,6 +7,7 @@ import type {
   LoopControl,
   MatchStats,
   PlayerView,
+  Replay,
 } from '@frontline-signal/sim';
 
 /** CP1 灰盒固定由玩家操作 A 方。 */
@@ -29,6 +30,8 @@ export interface MatchResult {
   readonly view: PlayerView<PlayerSide>;
   readonly stats: MatchStats;
   readonly events: readonly GameEvent[];
+  /** 實際送進 sim 的雙方指令（含 AI）＋seed＋rulesVersion；暫停／恢復不在其中。可用 runReplay 重跑出同一份 events。 */
+  readonly replay: Replay;
 }
 
 /**

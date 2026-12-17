@@ -559,6 +559,21 @@ async function runScenario(browser, baseUrl, scenario) {
     payload.events.some((event) => event.kind === 'unitSpawned' && event.payload.side === 'B'),
     `${scenario.name}：事件 JSON 沒有 B 方單位`,
   );
+  // CP1-07b：下載的是 schema 2，帶指令序列，能被 npm run replay:playtest 重跑驗證。
+  assert.equal(/** @type {{ schemaVersion?: unknown }} */ (payload).schemaVersion, 2);
+  try {
+    execFileSync(process.execPath, [join(rootDir, 'scripts/replay-playtest.mjs'), downloadPath], {
+      cwd: rootDir,
+      encoding: 'utf8',
+      stdio: 'pipe',
+    });
+  } catch (error) {
+    const failed = /** @type {{ stdout?: string, stderr?: string }} */ (error);
+    throw new Error(
+      `${scenario.name}：replay:playtest 驗證失敗\n${failed.stdout ?? ''}${failed.stderr ?? ''}`,
+      { cause: error },
+    );
+  }
 
   // 同區同兵種的兩個單位必須各自被選取、派往不同區。
   const playerMoves = payload.events

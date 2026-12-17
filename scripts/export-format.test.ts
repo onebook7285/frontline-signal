@@ -11,7 +11,7 @@ describe('事件紀錄格式', () => {
     vi.useRealTimers();
   });
 
-  it('終局結果包含 rulesVersion、viewSide 與完整事件流，分析腳本可解析', () => {
+  it('終局結果包含 rulesVersion、viewSide、完整事件流與 replay（schema 2），分析腳本可解析', () => {
     vi.useFakeTimers();
     const session = new SimSession(cp1Content, 7, { speed: 60 });
     session.start();
@@ -21,11 +21,15 @@ describe('事件紀錄格式', () => {
     const result = session.getMatchResult();
     expect(result).not.toBeNull();
     if (!result) return;
-    const payload = buildEventExport(result.view, result.events, session.seed);
+    const payload = buildEventExport(result.view, result.events, result.replay);
 
     expect(payload.rulesVersion).toBe(result.view.rulesVersion);
     expect(payload.viewSide).toBe('A');
     expect(payload.seed).toBe(7);
+    expect(payload.schemaVersion).toBe(2);
+    expect(payload.replay.seed).toBe(7);
+    expect(payload.replay.rulesVersion).toBe(result.view.rulesVersion);
+    expect(payload.replay.commands.some((command) => command.side === 'B')).toBe(true);
     expect(payload.events).toHaveLength(result.events.length);
     expect(payload.events.some((event) => event.kind === 'matchEnded')).toBe(true);
     expect(payload.events.some((event) => event.kind === 'commandAccepted')).toBe(true);

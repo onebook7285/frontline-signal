@@ -22,8 +22,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const INTEL_WINDOW_SECONDS = 20;
 export const NOT_MEASURED = 'NOT MEASURED';
-/** 分析腳本支援的前端匯出格式版本（apps/web/src/export.ts 的 schemaVersion）。 */
-export const SUPPORTED_EXPORT_SCHEMA = 1;
+/**
+ * 分析腳本支援的前端匯出格式版本（apps/web/src/export.ts 的 schemaVersion）。
+ * 2 只多了 replay（指令序列，給 npm run replay:playtest 用）；分析只讀 events，兩版結果相同。
+ */
+export const SUPPORTED_EXPORT_SCHEMAS = Object.freeze([1, 2]);
 
 const DEFAULT_MAP = fileURLToPath(
   new URL('../packages/content/data/maps/crossroads-6.json', import.meta.url),
@@ -156,7 +159,8 @@ function optionalInteger(data, key) {
 /**
  * 讀進來的 JSON 轉成事件陣列，並取出檔案內記錄的玩家方、rulesVersion、seed 等欄位。
  * 前端匯出格式見 apps/web/src/export.ts（schemaVersion、rulesVersion、viewSide、seed、
- * exportedAtTick、outcome、events）；分析只用 events 與玩家方，其餘欄位原樣帶進報告。
+ * exportedAtTick、outcome、events；schemaVersion 2 另有 replay）；分析只用 events 與玩家方，
+ * 其餘欄位原樣帶進報告。
  * @param {unknown} data
  * @returns {EventLog}
  */
@@ -182,9 +186,9 @@ export function parseEventLog(data) {
     }
     if (typeof data['rulesVersion'] === 'string') rulesVersion = data['rulesVersion'];
     schemaVersion = optionalInteger(data, 'schemaVersion');
-    if (schemaVersion !== null && schemaVersion !== SUPPORTED_EXPORT_SCHEMA) {
+    if (schemaVersion !== null && !SUPPORTED_EXPORT_SCHEMAS.includes(schemaVersion)) {
       throw new Error(
-        `事件紀錄的 schemaVersion ${schemaVersion} 不支援（分析腳本支援 ${SUPPORTED_EXPORT_SCHEMA}）`,
+        `事件紀錄的 schemaVersion ${schemaVersion} 不支援（分析腳本支援 ${SUPPORTED_EXPORT_SCHEMAS.join('、')}）`,
       );
     }
     seed = optionalInteger(data, 'seed');

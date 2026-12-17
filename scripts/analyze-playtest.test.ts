@@ -423,15 +423,19 @@ describe('事件紀錄檔與 CLI', () => {
     expect(noFile.status).toBe(2);
   });
 
-  it('fixture 是前端匯出格式：欄位與 buildEventExport 一致、rulesVersion 為目前內容資料', () => {
+  it('schema 1 fixture 是舊版前端匯出格式：欄位等於 buildEventExport 去掉 replay、rulesVersion 為目前內容資料', () => {
     const data = JSON.parse(readFileSync(sample, 'utf8')) as Record<string, unknown>;
-    const reference = buildEventExport(
-      buildPlayerView(createWorld(cp1Content, 1), 'A'),
-      [],
-      1,
-    ) as unknown as Record<string, unknown>;
-    expect(Object.keys(data).sort()).toEqual(Object.keys(reference).sort());
-    expect(data['schemaVersion']).toBe(reference['schemaVersion']);
+    const reference = buildEventExport(buildPlayerView(createWorld(cp1Content, 1), 'A'), [], {
+      rulesVersion: cp1Content.rules.rulesVersion,
+      seed: 1,
+      commands: [],
+    }) as unknown as Record<string, unknown>;
+    expect(Object.keys(data).sort()).toEqual(
+      Object.keys(reference)
+        .filter((key) => key !== 'replay')
+        .sort(),
+    );
+    expect(data['schemaVersion']).toBe(1);
     expect(data['rulesVersion']).toBe(cp1Content.rules.rulesVersion);
     expect(data['outcome']).not.toBeNull();
     expect(parseEventLog(data).events.at(-1)?.kind).toBe('matchEnded');
@@ -448,7 +452,8 @@ describe('事件紀錄檔與 CLI', () => {
       seed: null,
       exportedAtTick: null,
     });
-    expect(() => parseEventLog({ ...data, schemaVersion: 2 })).toThrow(/schemaVersion/);
+    expect(parseEventLog({ ...data, schemaVersion: 2 }).schemaVersion).toBe(2);
+    expect(() => parseEventLog({ ...data, schemaVersion: 3 })).toThrow(/schemaVersion/);
     expect(() => parseEventLog({ ...data, seed: 'x' })).toThrow(/seed/);
     expect(() => parseEventLog({ ...data, exportedAtTick: 1.5 })).toThrow(/exportedAtTick/);
   });
