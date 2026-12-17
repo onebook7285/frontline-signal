@@ -7,6 +7,7 @@ import type {
   UnitTypeId,
   ZoneId,
 } from '@frontline-signal/sim';
+import { createAudioEngine, mountAudioSettings } from './audio';
 import { decoyBody, holdBody, moveBody, produceBody, retreatBody, scanBody } from './commands';
 import { buildEventExport } from './export';
 import { commandKindLabel, formatClock, rejectReasonLabel, ticksToSeconds } from './format';
@@ -339,6 +340,12 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
       return block;
     }),
   );
+
+  const audio = createAudioEngine();
+  mountAudioSettings(elements.howToBody, audio);
+  if (import.meta.env['VITE_E2E'] === '1') {
+    (window as unknown as { __frontlineAudio?: typeof audio }).__frontlineAudio = audio;
+  }
 
   for (const [action, button] of actionButtons) {
     bindPress(button, () => handleAction(action));
@@ -793,6 +800,8 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     const paused = session.isPaused();
     const selectedCount = state.selected.size;
 
+    audio.update({ view, feedback: state.lastFeedback, paused });
+
     elements.shell.setAttribute(
       'data-session-state',
       outcome ? 'finished' : paused ? 'paused' : 'running',
@@ -988,6 +997,7 @@ export function createApp(root: HTMLElement, session: GameSession, content: Cont
     },
     destroy(): void {
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      audio.dispose();
       unsubscribe();
       session.dispose();
     },

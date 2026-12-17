@@ -51,5 +51,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-screenshots
-          path: test-results/*.png
+          path: test-results/*
           if-no-files-found: ignore
